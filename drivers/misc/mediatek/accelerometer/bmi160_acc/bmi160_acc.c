@@ -17,6 +17,7 @@
  */
 
 #include <linux/i2c.h>
+#include <linux/timekeeping.h>
 #include <linux/slab.h>
 #include <linux/miscdevice.h>
 #include <linux/uaccess.h>
@@ -124,6 +125,7 @@ struct bmi160_acc_i2c_data {
 	struct mutex ring_lock;
 	struct delayed_work ring_work;
 	atomic_t ring_on;
+	u64 ring_last_read_ns;
 	/*early suspend*/
 	#if defined(CONFIG_HAS_EARLYSUSPEND)
 	struct early_suspend    early_drv;
@@ -2655,47 +2657,46 @@ static ssize_t bmi160_bmi_value_show(struct device_driver *ddri, char *buf)
 }
 
 /*
- * The Bosch HAL reads accelerometer and gyroscope samples from this ring
- * buffer instead of consuming the individual input devices.  Each entry is
- * remapped into the board frame.  The vendor HAL expects the fixed FIFO
- * sample timestamp of 4970000 ns, not a wall-clock timestamp.
+ * ALPS Nikel text-ring ABI: die-frame ACC XYZ, GYR XYZ, elapsed ns.
+ * This custom driver samples registers with delayed work, not hardware FIFO.
+ * Publish measured BOOTTIME intervals; do not invent a 4.97 ms FIFO cadence.
+ * Axis conversion belongs to NikelBmiFifo in userspace, exactly once.
  */
 static void bmi160_ring_push(struct bmi160_acc_i2c_data *obj)
 {
-	u8 raw[12];
-	s16 gyro[3], acc[3];
-	struct bmi_ring_entry *e;
-	int i, next;
+ u8 raw[12];
+ struct bmi_ring_entry *e;
+ u64 now, interval;
+ int i, next;
+ if (!obj || !bmi160_acc_i2c_client) return;
+ if (bma_i2c_read_block(bmi160_acc_i2c_client,
+       BMI160_USER_DATA_8_GYRO_X_LSB__REG, raw, sizeof(raw))) return;
+ now = ktime_get_boot_ns();
+ mutex_lock(&obj->ring_lock);
+ interval = now - obj->ring_last_read_ns;
+ if (!obj->ring_last_read_ns || interval < 100000 || interval > 1000000000ULL) {
+  obj->ring_last_read_ns = now;
+  mutex_unlock(&obj->ring_lock);
+  return;
+ }
+ obj->ring_last_read_ns = now;
+ next = (obj->ring_tail + 1) % BMI_RING_SIZE;
+ if (next == obj->ring_head) obj->ring_head = (obj->ring_head + 1) % BMI_RING_SIZE;
+ e = &obj->ring[obj->ring_tail];
+ for (i = 0; i < 3; ++i) {
+  e->data[i] = (s16)((raw[7 + 2*i] << 8) | raw[6 + 2*i]);
+  e->data[3+i] = (s16)((raw[1 + 2*i] << 8) | raw[2*i]);
+ }
+ e->ts = interval;
+ obj->ring_tail = next;
+ mutex_unlock(&obj->ring_lock);
+}
 
-	if (!obj || !bmi160_acc_i2c_client)
-		return;
-
-	if (bma_i2c_read_block(bmi160_acc_i2c_client,
-			       BMI160_USER_DATA_8_GYRO_X_LSB__REG, raw,
-			       sizeof(raw)))
-		return;
-
-	for (i = 0; i < 3; i++) {
-		gyro[i] = (s16)((raw[i * 2 + 1] << 8) | raw[i * 2]);
-		acc[i] = (s16)((raw[6 + i * 2 + 1] << 8) | raw[6 + i * 2]);
-	}
-
-	mutex_lock(&obj->ring_lock);
-	next = (obj->ring_tail + 1) % BMI_RING_SIZE;
-	if (next == obj->ring_head)
-		obj->ring_head = (obj->ring_head + 1) % BMI_RING_SIZE;
-
-	e = &obj->ring[obj->ring_tail];
-	for (i = 0; i < 3; i++) {
-		e->data[obj->cvt.map[i]] =
-			obj->cvt.sign[i] * acc[i];
-		e->data[3 + obj->cvt.map[i]] =
-			obj->cvt.sign[i] * gyro[i];
-	}
-	/* The Bosch HAL expects the vendor FIFO sample timestamp. */
-	e->ts = 4970000ULL;
-	obj->ring_tail = next;
-	mutex_unlock(&obj->ring_lock);
+/* Read-only ownership check used by the ALPS HAL before acquiring the stream. */
+static ssize_t bmi160_enable_timer_show(struct device_driver *ddri, char *buf)
+{
+ struct bmi160_acc_i2c_data *obj = obj_i2c_data;
+ return snprintf(buf, PAGE_SIZE, "%d\n", obj ? atomic_read(&obj->ring_on) : 0);
 }
 
 static ssize_t bmi160_ring_buf_show(struct device_driver *ddri, char *buf)
@@ -2743,29 +2744,14 @@ static void bmi160_ring_work_func(struct work_struct *work)
 
 static void bmi160_ring_start(struct bmi160_acc_i2c_data *obj)
 {
-	u8 v;
-
-	if (!obj)
-		return;
-	if (atomic_xchg(&obj->ring_on, 1))
-		return;
-
-	/*
-	 * The HAL feeds gyroscope samples from this ring too.  Make sure the
-	 * BMI160 gyro is actually powered and configured; the accelerometer
-	 * PMU command only brings up the accelerometer half.
-	 */
-	if (bmi160_acc_i2c_client) {
-		v = 0x00;	/* +-2000 dps */
-		bma_i2c_write_block(bmi160_acc_i2c_client, 0x0F, &v, 1);
-		v = 0x09;	/* 200 Hz */
-		bma_i2c_write_block(bmi160_acc_i2c_client, 0x10, &v, 1);
-		v = 0x15;	/* CMD_PMU_GYRO_NORMAL */
-		bma_i2c_write_block(bmi160_acc_i2c_client, 0x7E, &v, 1);
-		bmi_delay(5);
-	}
-
-	schedule_delayed_work(&obj->ring_work, 0);
+ if (!obj || atomic_xchg(&obj->ring_on, 1)) return;
+ mutex_lock(&obj->ring_lock);
+ obj->ring_head = obj->ring_tail = 0;
+ obj->ring_last_read_ns = 0;
+ mutex_unlock(&obj->ring_lock);
+ /* Accel and gyro power/ODR/range are owned by their HAL controls.
+  * Do not overwrite them when starting the shared register sampler. */
+ schedule_delayed_work(&obj->ring_work, 0);
 }
 
 static void bmi160_ring_stop(struct bmi160_acc_i2c_data *obj)
@@ -3255,6 +3241,7 @@ show_layout_value, store_layout_value);
 static DRIVER_ATTR(register, S_IRUGO|S_IWUSR,
 bmi_register_show, bmi_register_store);
 static DRIVER_ATTR(bmi_value, S_IRUGO, bmi160_bmi_value_show, NULL);
+static DRIVER_ATTR(enable_timer, S_IRUGO, bmi160_enable_timer_show, NULL);
 static DRIVER_ATTR(bmi_ring_buf, S_IRUGO, bmi160_ring_buf_show, NULL);
 static DRIVER_ATTR(fifo_watermark, S_IRUGO|S_IWUSR,
 bmi160_fifo_watermark_show, bmi160_fifo_watermark_store);
@@ -3301,6 +3288,7 @@ static struct driver_attribute *bmi160_acc_attr_list[] = {
 	&driver_attr_layout,
 	&driver_attr_register,
 	&driver_attr_bmi_value,
+	&driver_attr_enable_timer,
 	&driver_attr_bmi_ring_buf,
 	&driver_attr_fifo_watermark,
 	&driver_attr_delay,

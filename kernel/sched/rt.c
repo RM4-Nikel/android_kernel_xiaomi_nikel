@@ -969,11 +969,10 @@ static int do_sched_rt_period_timer(struct rt_bandwidth *rt_b, int overrun)
 
 			raw_spin_lock(&rt_rq->rt_runtime_lock);
 			per_cpu(old_rt_runtime, i) = rt_rq->rt_time;
-			if (rt_rq->rt_throttled) {
-				runtime_pre = rt_rq->rt_runtime;
+			runtime_pre = rt_rq->rt_runtime;
+			if (rt_rq->rt_throttled)
 				balance_runtime(rt_rq);
-				rt_time_pre = rt_rq->rt_time;
-			}
+			rt_time_pre = rt_rq->rt_time;
 			runtime = rt_rq->rt_runtime;
 			rt_rq->rt_time -= min(rt_rq->rt_time, overrun*runtime);
 			per_cpu(init_rt_runtime, i) = rt_rq->rt_time;

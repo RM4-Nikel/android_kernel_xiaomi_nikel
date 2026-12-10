@@ -116,11 +116,14 @@ static int tps65132_remove(struct i2c_client *client)
 	return 0;
 }
 
-static int tps65132_write_bytes(unsigned char addr, unsigned char value)
+int nikel_lcm_bias_write(unsigned char addr, unsigned char value)
 {
 	int ret = 0;
 	struct i2c_client *client = tps65132_i2c_client;
 	char write_data[2] = {0};
+
+	if (!client)
+		return -ENODEV;
 
 	write_data[0] = addr;
 	write_data[1] = value;
@@ -1445,7 +1448,7 @@ static void tps65132_enable(void)
 
 	printk("tps65132_enable, ret1 =%d, ret2 =%d\n", ret1, ret2);
 	for(num = 0; num < 3; num++) {	
-		ret = tps65132_write_bytes(0x00, 0x0f);
+		ret = nikel_lcm_bias_write(0x00, 0x0f);
 		if(ret < 0) {
 			printk("nt35532--boe--tps65132_enable-cmd=0x00-- i2c write error-num=%d\n", num);
 			MDELAY(5);
@@ -1456,7 +1459,7 @@ static void tps65132_enable(void)
 	}
 
 	for(num = 0; num < 3; num++) {	
-		ret = tps65132_write_bytes(0x01, 0x0f);
+		ret = nikel_lcm_bias_write(0x01, 0x0f);
 		if(ret < 0) {
 			printk("nt35532--boe--tps65132_enable-cmd=0x01-- i2c write error-num=%d\n", num);
 			MDELAY(5);

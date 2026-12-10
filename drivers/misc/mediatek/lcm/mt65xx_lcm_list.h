@@ -24,3 +24,5 @@ extern void mdelay(unsigned long msec);
 #endif
 
 #endif
+
+extern LCM_DRIVER nt35596_fhd_tianma_phantom_lcm_drv;

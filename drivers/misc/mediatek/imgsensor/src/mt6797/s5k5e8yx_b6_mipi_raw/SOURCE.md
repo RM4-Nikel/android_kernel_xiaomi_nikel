@@ -1,0 +1,64 @@
+# Nikel S5K5E8YX B6 reconstruction
+
+The ALPS generic sensor supplies the common mode state, gain/exposure and ioctl
+implementation. B6 identity, power, register programs and OTP come from the
+local MIUI V10.2.1.0.MBFMIXM kernel, not Hermes tuning or OTP arithmetic.
+This kernel driver remains GPL-2.0 as its ALPS/MediaTek base.
+
+Pinned stock packed kernel SHA256:
+fe3d4f60ebf16cd515bdc1e71a385a495852cc78050e967c819e1993facaf661.
+Uncompressed Image SHA256:
+0f44c63e859c5b9b96516adb7ae84f8c64fc1694ad00d20fdb30b85670e669ca.
+Image byte zero maps to 0xffffffc000080000. Saved original disassembly and
+independent earlier runtime WB readback are under workspace camera-research/
+2026-12-09-nikel-otp-path. New artifacts: kernel-test/2026-12-11/front-b6.
+
+## Identity and power
+
+Samsung chip reads 0x5e80. Stock feature_control checks OTP page 4, preferring
+flag 0x0a1b/group1 base0x0a04, otherwise flag0x0a33/group2 base0x0a1c.
+Only module byte7 maps to logical ID0x5e84/name s5k5e8yxb6mipiraw.
+Other module suppliers are not mislabeled as B6. Addresses {0x20,0x30,0xff}.
+Stock info starts at 0xffffffc000c841b0; mode timing fields match the ALPS base.
+
+Stock PowerOnList entry is at Image offset0x115ad30, starting with its name
+pointer. Six u32/u32/u32 records after the pointer:
+RST low1ms, AVDD2800000, DVDD1220000, DOVDD1800000, MCLK high, RST high5ms.
+This is a named B6 entry, preserving all other modules' power sequences.
+
+## Register programs
+
+Stock write_cmos_sensor is 0xffffffc00062d260.
+Initial program is open() range0xffffffc00062f7d8..0xffffffc00062f9dc.
+Mode programs come from preview0xffffffc00062e3e0 and control0xffffffc00062e77c,
+executing the stock scenario jump table and capture fps150/240/300 branches.
+A bounded offline ARM64 constant/control-flow interpreter extracted all literal
+register writes and delays, rejecting unsupported instructions/calls. Delay
+arguments use the ARM64 __const_udelay multiplier4295. No kernel code was run
+on the host. Arrays include42 init writes and64 writes + one frame delay per
+mode. B6 shading registers0x3306..0x330c and other stock-only writes are retained.
+Captured stock slim-video register program outputs1296x972 although its info
+block advertises1280x720; this historical behavior is reproduced, not silently
+changed. These programs still need camera/runtime tests on the new kernel.
+
+## OTP ownership and guards
+
+Apply WB once at open, after stock initial sensor stream-on. OTP-WB selects
+group2 first (page4 flag0x0a33), then group1(flag0x0a1b). Read20 bytes from
+base0x0a1c/0x0a04. Unit R/B/G are big-endian words at offsets7/9/11; golden
+B/R/G at offsets14/16/18. Normalize R and B by each module's own G using 1024
+fixed point, derive golden/unit ratios at scale1000, and normalize gains so
+minimum channel gain is256. Write G,R,B,G to0x020e..0x0215 and verify each byte.
+This reproduces saved stock R=0x10d,G=0x100,B=0x116 for the actual unit/golden
+values. Do not use Hermes' different ratio/LSC interpretation.
+
+LSC reads page14 register0x0a05. Only flag1 writes0x0b00=1,0x3400=0, matching
+stock open(). All OTP-controller paths attempt stop (0x0a00=4 then0), including
+errors. Reads/writes are checked; invalid/zero values, overflow and readback
+failure reject open rather than advertise a calibrated image. Wide intermediate
+math avoids overflow on malformed OTP. Host tests include the captured stock
+gains, unity, both minimum-gain branches and invalid/overflow inputs.
+
+No userspace tuning, metadata provider, 3A libraries or second OTP multiplier
+is changed. This is an initial source reconstruction, not a claim of complete
+stock behavioral equivalence across every feature-control case or supplier.

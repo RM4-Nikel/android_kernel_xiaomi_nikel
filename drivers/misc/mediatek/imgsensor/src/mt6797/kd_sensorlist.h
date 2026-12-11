@@ -1,4 +1,3 @@
-UINT32 S5K5E8YX_B6_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 /*
  * Copyright (C) 2015 MediaTek Inc.
  *
@@ -14,6 +13,7 @@ UINT32 S5K5E8YX_B6_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 
 //s_add new sensor driver here
 //export funtions
+UINT32 S5K5E8YX_B6_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 /*IMX*/
 UINT32 IMX362_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 IMX338_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);

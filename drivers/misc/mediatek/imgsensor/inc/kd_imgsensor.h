@@ -432,7 +432,8 @@ void KD_IMGSENSOR_PROFILE(char *tag);
 
 #define mDELAY(ms)     mdelay(ms)
 #define uDELAY(us)       udelay(us)
-#endif              /* _KD_IMGSENSOR_H */
 
 #define S5K5E8YX_B6_SENSOR_ID 0x5e84
 #define SENSOR_DRVNAME_S5K5E8YX_B6_MIPI_RAW "s5k5e8yxb6mipiraw"
+
+#endif              /* _KD_IMGSENSOR_H */

@@ -465,509 +465,48 @@ static void night_mode(kal_bool enable)
 	//No Need to implement this function
 }night_mode	*/
 
+#include "b6-stock-modes.h"
+#include "b6-otp-math.h"
+static void b6_run(const struct b6_reg *table, unsigned count)
+{
+ unsigned i;
+ for(i=0;i<count;i++){
+  if(table[i].addr==0xffff) msleep(DIV_ROUND_UP(table[i].delay_us,1000));
+  else write_cmos_sensor(table[i].addr,table[i].value);
+ }
+}
+#define B6_RUN(name) b6_run(b6_##name,ARRAY_SIZE(b6_##name))
+
 static void sensor_init(void)
 {
-	LOG_INF("E\n");
-
-   // +++++++++++++++++++++++++++//                                                               
-	// Reset for operation     
-	//Streaming off
-	write_cmos_sensor(0x0100,0x00);
-   
-	write_cmos_sensor(0x3906,0x7E);
-	write_cmos_sensor(0x3C01,0x0F);
-	write_cmos_sensor(0x3C14,0x00);
-	write_cmos_sensor(0x3235,0x08);
-	write_cmos_sensor(0x3063,0x2E);
-	write_cmos_sensor(0x307A,0x10);
-	write_cmos_sensor(0x307B,0x0E);//20150713
-	write_cmos_sensor(0x3079,0x20);
-	write_cmos_sensor(0x3070,0x05);
-	write_cmos_sensor(0x3067,0x06);
-	write_cmos_sensor(0x3071,0x62);
-	write_cmos_sensor(0x3203,0x43);
-	write_cmos_sensor(0x3205,0x43);
-	write_cmos_sensor(0x320b,0x42);//20150713
-	write_cmos_sensor(0x323b,0x02);//add for Color difference between Normal & Flip
-	write_cmos_sensor(0x3007,0x00);
-	write_cmos_sensor(0x3008,0x14);
-	write_cmos_sensor(0x3020,0x58);
-	write_cmos_sensor(0x300D,0x34);
-	write_cmos_sensor(0x300E,0x17);
-	write_cmos_sensor(0x3021,0x02);
-	write_cmos_sensor(0x3010,0x59);
-	write_cmos_sensor(0x3002,0x01);
-	write_cmos_sensor(0x3005,0x01);
-	write_cmos_sensor(0x3008,0x04);
-	write_cmos_sensor(0x300F,0x70);
-	write_cmos_sensor(0x3010,0x69);
-	write_cmos_sensor(0x3017,0x10);
-	write_cmos_sensor(0x3019,0x19);
-	write_cmos_sensor(0x300C,0x62);
-	write_cmos_sensor(0x3064,0x10);
-	write_cmos_sensor(0x3C08,0x0E);
-	write_cmos_sensor(0x3C09,0x10);
-	write_cmos_sensor(0x3C31,0x0D);
-	write_cmos_sensor(0x3C32,0xAC);
-
-	//sensor otp bpc
-	write_cmos_sensor(0x3303,0x02);
-
-		 
+ B6_RUN(init);
 }	/*	sensor_init  */
 
 
 static void preview_setting(void)
 {
-	// +++++++++++++++++++++++++++//                                                               
-	// Reset for operation                                                                         
-	
-	//$MV1[MCLK:24,Width:1296,Height:792,Format:MIPI_RAW10,mipi_lane:2,mipi_datarate:836,pvi_pclk_inverwrite_cmos_sensor(0xe:0]);
-	//Streaming off
-	write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame
-	mDELAY(33);    
-	//Extclk_frequency_mhz
-	write_cmos_sensor(0x0136,0x18);
-	write_cmos_sensor(0x0137,0x00);
-	
-	write_cmos_sensor(0x0305,0x06); //pre_pll_clk_div [5:0]
-	write_cmos_sensor(0x0306,0x18); //pre_pll2_clk_div [15:8]
-	write_cmos_sensor(0x0307,0xA8); //pll_multiplier
-	write_cmos_sensor(0x0308,0x34); //pll2_multiplier
-	write_cmos_sensor(0x0309,0x42); //op_pix_clk_div
-	write_cmos_sensor(0x3C1F,0x00); //reg_pll_s
-	write_cmos_sensor(0x3C17,0x00); //reg_pll_s2
-	write_cmos_sensor(0x3C0B,0x04); //reg_sys_clk_byp
-	write_cmos_sensor(0x3C1C,0x47); //reg_div_sys [7:4], reg_div_dbr[3:0] (only can change div_sys)
-	write_cmos_sensor(0x3C1D,0x15); //reg_div_gclk[7:4], reg_pll_i[3:0]
-	write_cmos_sensor(0x3C14,0x04); //reg_outclk_pll_clk_sel[2], outclk_pll_extclk_sel[1], main_pll_extclk_sel[0]
-	write_cmos_sensor(0x3C16,0x00); //reg_pll2_pd[0] (0:pll2 on, 1:pll2 off)
-	//requested_link_bit_rate_mbps  836Mbps/lane  ox0344
-	write_cmos_sensor(0x0820,0x03);
-	write_cmos_sensor(0x0821,0x44);
-	
-	write_cmos_sensor(0x0114,0x01); //CSI_lane_mode 2lane
-	//x_addr_start
-	write_cmos_sensor(0x0344,0x00);
-	write_cmos_sensor(0x0345,0x08);
-	//y_addr_start
-	write_cmos_sensor(0x0346,0x00);
-	write_cmos_sensor(0x0347,0x08);
-	//x_addr_end
-	write_cmos_sensor(0x0348,0x0A);
-	write_cmos_sensor(0x0349,0x27);
-	//y_addr_end
-	write_cmos_sensor(0x034A,0x07);
-	write_cmos_sensor(0x034B,0x9F);
-	//x_output_size
-	write_cmos_sensor(0x034C,0x05);
-	write_cmos_sensor(0x034D,0x10);
-	//y_output_size
-	write_cmos_sensor(0x034E,0x03);
-	write_cmos_sensor(0x034F,0xCC);
-	
-	write_cmos_sensor(0x0900,0x01); //binning_mode (0: disable, 1: enable)
-	write_cmos_sensor(0x0901,0x22); //binning_type(Column, Row)
-	write_cmos_sensor(0x0381,0x01); //x_even_inc
-	write_cmos_sensor(0x0383,0x01); //x_odd_inc
-	write_cmos_sensor(0x0385,0x01); //y_even_inc
-	write_cmos_sensor(0x0387,0x03); //y_odd_inc
-	//frame_length_lines
-	write_cmos_sensor(0x0340,0x04);
-	write_cmos_sensor(0x0341,0x26);
-	//line_length_pck
-	write_cmos_sensor(0x0342,0x14);
-	write_cmos_sensor(0x0343,0x50);
-	//fine_integration_time
-	write_cmos_sensor(0x0200,0x00);
-	write_cmos_sensor(0x0201,0x00);
-	//coarse_integration_time
-	write_cmos_sensor(0x0202,0x03);
-	write_cmos_sensor(0x0203,0xDE);
-	
-	write_cmos_sensor(0x3303,0x02); //bpmarker_allcure_en[1], bpmarker_flat2bit_bypass[0]	
-	write_cmos_sensor(0x3400,0x01); //shade_bypass LSC off
-	//Streaming on
-	write_cmos_sensor(0x3C0D,0x04);
-	write_cmos_sensor(0x0100,0x01);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C22,0x00); //interval
-	write_cmos_sensor(0x3C0D,0x00); //pll select
-	
+ B6_RUN(preview);
 }	/*	preview_setting  */
 
 static void capture_setting(kal_uint16 currefps)
 {
-	LOG_INF("E! currefps:%d\n",currefps);
-	if (currefps == 150){
-		 
-		write_cmos_sensor(0x0100,0X00);
-         //Delay 1 frame	  
-		mDELAY(67); 
-		write_cmos_sensor(0x0136,0X18);
-		write_cmos_sensor(0x0137,0X00);
-		write_cmos_sensor(0x0305,0X06);
-		write_cmos_sensor(0x0306,0X18);
-		write_cmos_sensor(0x0307,0XA8); //20150713
-		write_cmos_sensor(0x0308,0X19); //20150713
-		write_cmos_sensor(0x0309,0X02); //20150713
-		write_cmos_sensor(0x3C1F,0X00);
-		write_cmos_sensor(0x3C17,0X00);
-		write_cmos_sensor(0x3C0B,0X04);
-		write_cmos_sensor(0x3C1C,0X87); //20150713
-		write_cmos_sensor(0x3C1D,0X25); //20150713
-		write_cmos_sensor(0x3C14,0X04);
-		write_cmos_sensor(0x3C16,0X00);
-		write_cmos_sensor(0x0820,0X01); //20150713
-		write_cmos_sensor(0x0821,0X90); //20150713
-		write_cmos_sensor(0x0114,0X01);
-		write_cmos_sensor(0x0344,0X00);
-		write_cmos_sensor(0x0345,0X08);
-		write_cmos_sensor(0x0346,0X00);
-		write_cmos_sensor(0x0347,0X08);
-		write_cmos_sensor(0x0348,0X0A);
-		write_cmos_sensor(0x0349,0X27);
-		write_cmos_sensor(0x034A,0X07);
-		write_cmos_sensor(0x034B,0X9F);
-		write_cmos_sensor(0x034C,0X0A);
-		write_cmos_sensor(0x034D,0X20);
-		write_cmos_sensor(0x034E,0X07);
-		write_cmos_sensor(0x034F,0X98);
-		write_cmos_sensor(0x0900,0X00);
-		write_cmos_sensor(0x0901,0X00);
-		write_cmos_sensor(0x0381,0X01);
-		write_cmos_sensor(0x0383,0X01);
-		write_cmos_sensor(0x0385,0X01);
-		write_cmos_sensor(0x0387,0X01);
-		write_cmos_sensor(0x0340,0X07); //20150713
-		write_cmos_sensor(0x0341,0XAF); //20150713
-		write_cmos_sensor(0x0342,0X0B);
-		write_cmos_sensor(0x0343,0X28);
-		write_cmos_sensor(0x0200,0X00);
-		write_cmos_sensor(0x0201,0X00);
-		write_cmos_sensor(0x0202,0X03);
-		write_cmos_sensor(0x0203,0XDE);
-		write_cmos_sensor(0x3303,0X02);
-		write_cmos_sensor(0x3400,0X01);
-		write_cmos_sensor(0x3C0D,0X04);
-		write_cmos_sensor(0x0100,0X01);
-		write_cmos_sensor(0x3C22,0X00);
-		write_cmos_sensor(0x3C22,0X00);
-		write_cmos_sensor(0x3C0D,0X00);
-		}
-	else if (currefps == 240) { //24fps for PIP
-	// +++++++++++++++++++++++++++//                                                               
-	 
-	//$MV1[MCLK:24,Width:2592,Height:1944,Format:MIPI_RAW10,mipi_lane:2,mipi_datarate:836,pvi_pclk_inverwrite_cmos_sensor 
-	  write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame 
-		mDELAY(42); 
-		write_cmos_sensor(0x0136,0X18);
-		write_cmos_sensor(0x0137,0X00);
-		write_cmos_sensor(0x0305,0X06);
-		write_cmos_sensor(0x0306,0X18);
-		write_cmos_sensor(0x0307,0X89);  //20150713
-		write_cmos_sensor(0x0308,0X32);  //20150713
-		write_cmos_sensor(0x0309,0X02);  //20150713
-		write_cmos_sensor(0x3C1F,0X00);
-		write_cmos_sensor(0x3C17,0X00);
-		write_cmos_sensor(0x3C0B,0X04);
-		write_cmos_sensor(0x3C1C,0X47);
-		write_cmos_sensor(0x3C1D,0X15);
-		write_cmos_sensor(0x3C14,0X04);
-		write_cmos_sensor(0x3C16,0X00);
-		write_cmos_sensor(0x0820,0X03);
-		write_cmos_sensor(0x0821,0X44);
-		write_cmos_sensor(0x0114,0X01);
-		write_cmos_sensor(0x0344,0X00);
-		write_cmos_sensor(0x0345,0X08);
-		write_cmos_sensor(0x0346,0X00);
-		write_cmos_sensor(0x0347,0X08);
-		write_cmos_sensor(0x0348,0X0A);
-		write_cmos_sensor(0x0349,0X27);
-		write_cmos_sensor(0x034A,0X07);
-		write_cmos_sensor(0x034B,0X9F);
-		write_cmos_sensor(0x034C,0X0A);
-		write_cmos_sensor(0x034D,0X20);
-		write_cmos_sensor(0x034E,0X07);
-		write_cmos_sensor(0x034F,0X98);
-		write_cmos_sensor(0x0900,0X00);
-		write_cmos_sensor(0x0901,0X00);
-		write_cmos_sensor(0x0381,0X01);
-		write_cmos_sensor(0x0383,0X01);
-		write_cmos_sensor(0x0385,0X01);
-		write_cmos_sensor(0x0387,0X01);
-		write_cmos_sensor(0x0340,0X07);         //20150713
-		write_cmos_sensor(0x0341,0XAF);         //20150713
-		write_cmos_sensor(0x0342,0X0B);
-		write_cmos_sensor(0x0343,0X28);
-		write_cmos_sensor(0x0200,0X00);
-		write_cmos_sensor(0x0201,0X00);
-		write_cmos_sensor(0x0202,0X03);
-		write_cmos_sensor(0x0203,0XDE);
-		write_cmos_sensor(0x3303,0X02);
-		write_cmos_sensor(0x3400,0X01);
-		
-		write_cmos_sensor(0x3C0D,0X04);
-		write_cmos_sensor(0x0100,0X01);
-		write_cmos_sensor(0x3C22,0X00);
-		write_cmos_sensor(0x3C22,0X00);
-		write_cmos_sensor(0x3C0D,0X00);
-	
-	 
-	}
-	else{
-		// Reset for operation     30fps for normal capture    
-	// streaming OFF      
-	write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame  
-	mDELAY(33);
-	write_cmos_sensor(0x0136,0x18);
-	write_cmos_sensor(0x0137,0x00);
-	write_cmos_sensor(0x0305,0x06);
-	write_cmos_sensor(0x0306,0x18);
-	write_cmos_sensor(0x0307,0xA8);
-	write_cmos_sensor(0x0308,0x34);
-	write_cmos_sensor(0x0309,0x42);
-	write_cmos_sensor(0x3C1F,0x00);
-	write_cmos_sensor(0x3C17,0x00);
-	write_cmos_sensor(0x3C0B,0x04);
-	write_cmos_sensor(0x3C1C,0x47);
-	write_cmos_sensor(0x3C1D,0x15);
-	write_cmos_sensor(0x3C14,0x04);
-	write_cmos_sensor(0x3C16,0x00);
-	write_cmos_sensor(0x0820,0x03);
-	write_cmos_sensor(0x0821,0x44);
-	write_cmos_sensor(0x0114,0x01);
-	write_cmos_sensor(0x0344,0x00);
-	write_cmos_sensor(0x0345,0x08);
-	write_cmos_sensor(0x0346,0x00);
-	write_cmos_sensor(0x0347,0x08);
-	write_cmos_sensor(0x0348,0x0A);
-	write_cmos_sensor(0x0349,0x27);
-	write_cmos_sensor(0x034A,0x07);
-	write_cmos_sensor(0x034B,0x9F);
-	write_cmos_sensor(0x034C,0x0A);
-	write_cmos_sensor(0x034D,0x20);
-	write_cmos_sensor(0x034E,0x07);
-	write_cmos_sensor(0x034F,0x98);
-	write_cmos_sensor(0x0900,0x00);
-	write_cmos_sensor(0x0901,0x00);
-	write_cmos_sensor(0x0381,0x01);
-	write_cmos_sensor(0x0383,0x01);
-	write_cmos_sensor(0x0385,0x01);
-	write_cmos_sensor(0x0387,0x01);
-	write_cmos_sensor(0x0340,0x07);
-	write_cmos_sensor(0x0341,0xB0);
-	write_cmos_sensor(0x0342,0x0B);
-	write_cmos_sensor(0x0343,0x28);
-	write_cmos_sensor(0x0200,0x00);
-	write_cmos_sensor(0x0201,0x00);
-	write_cmos_sensor(0x0202,0x03);
-	write_cmos_sensor(0x0203,0xDE);
-	write_cmos_sensor(0x3303,0x02);
-	write_cmos_sensor(0x3400,0x01);
-		// streaming ON
-	write_cmos_sensor(0x3C0D,0x04);
-	write_cmos_sensor(0x0100,0x01);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C0D,0x00);
- 
-	}
+ if(currefps==150) B6_RUN(capture_150);
+ else if(currefps==240) B6_RUN(capture_240);
+ else B6_RUN(capture_300);
 }
 
 static void normal_video_setting(kal_uint16 currefps)
 {
-	LOG_INF("E! currefps:%d\n",currefps);
-	// +++++++++++++++++++++++++++//                                                               
-	// Reset for operation                                                                         
-		// streaming OFF
-	write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame  
-	mDELAY(33);
-	write_cmos_sensor(0x0136,0x18);
-	write_cmos_sensor(0x0137,0x00);
-	write_cmos_sensor(0x0305,0x06);
-	write_cmos_sensor(0x0306,0x18);
-	write_cmos_sensor(0x0307,0xA8);
-	write_cmos_sensor(0x0308,0x34);
-	write_cmos_sensor(0x0309,0x42);
-	write_cmos_sensor(0x3C1F,0x00);
-	write_cmos_sensor(0x3C17,0x00);
-	write_cmos_sensor(0x3C0B,0x04);
-	write_cmos_sensor(0x3C1C,0x47);
-	write_cmos_sensor(0x3C1D,0x15);
-	write_cmos_sensor(0x3C14,0x04);
-	write_cmos_sensor(0x3C16,0x00);
-	write_cmos_sensor(0x0820,0x03);
-	write_cmos_sensor(0x0821,0x44);
-	write_cmos_sensor(0x0114,0x01);
-	write_cmos_sensor(0x0344,0x00);
-	write_cmos_sensor(0x0345,0x08);
-	write_cmos_sensor(0x0346,0x00);
-	write_cmos_sensor(0x0347,0x08);
-	write_cmos_sensor(0x0348,0x0A);
-	write_cmos_sensor(0x0349,0x27);
-	write_cmos_sensor(0x034A,0x07);
-	write_cmos_sensor(0x034B,0x9F);
-	write_cmos_sensor(0x034C,0x0A);
-	write_cmos_sensor(0x034D,0x20);
-	write_cmos_sensor(0x034E,0x07);
-	write_cmos_sensor(0x034F,0x98);
-	write_cmos_sensor(0x0900,0x00);
-	write_cmos_sensor(0x0901,0x00);
-	write_cmos_sensor(0x0381,0x01);
-	write_cmos_sensor(0x0383,0x01);
-	write_cmos_sensor(0x0385,0x01);
-	write_cmos_sensor(0x0387,0x01);
-	write_cmos_sensor(0x0340,0x07);
-	write_cmos_sensor(0x0341,0xB0);
-	write_cmos_sensor(0x0342,0x0B);
-	write_cmos_sensor(0x0343,0x28);
-	write_cmos_sensor(0x0200,0x00);
-	write_cmos_sensor(0x0201,0x00);
-	write_cmos_sensor(0x0202,0x03);
-	write_cmos_sensor(0x0203,0xDE);
-	write_cmos_sensor(0x3303,0x02);
-	write_cmos_sensor(0x3400,0x01);
-		// streaming ON
-	write_cmos_sensor(0x3C0D,0x04);
-	write_cmos_sensor(0x0100,0x01);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C0D,0x00);
-	
-		
+ B6_RUN(normal_video);
 }
 static void hs_video_setting(void)
 {
-	LOG_INF("E! VGA 120fps\n");    
-  	//VGA 120fps  	
-	//$MV1[MCLK:24,Width:640,Height:480,Format:MIPI_RAW10,mipi_lane:2,mipi_datarate:836,pvi_pclk_inverwrite_cmos_sensor(0xe:0] 
-	// streaming OFF
-	write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame  
-	mDELAY(83);
-	write_cmos_sensor(0x0136,0x18);
-	write_cmos_sensor(0x0137,0x00);
-	write_cmos_sensor(0x0305,0x06);
-	write_cmos_sensor(0x0306,0x18);
-	write_cmos_sensor(0x0307,0xA8);
-	write_cmos_sensor(0x0308,0x34);
-	write_cmos_sensor(0x0309,0x42);
-	write_cmos_sensor(0x3C1F,0x00);
-	write_cmos_sensor(0x3C17,0x00);
-	write_cmos_sensor(0x3C0B,0x04);
-	write_cmos_sensor(0x3C1C,0x47);
-	write_cmos_sensor(0x3C1D,0x15);
-	write_cmos_sensor(0x3C14,0x04);
-	write_cmos_sensor(0x3C16,0x00);
-	write_cmos_sensor(0x0820,0x03);
-	write_cmos_sensor(0x0821,0x44);
-	write_cmos_sensor(0x0114,0x01);
-	write_cmos_sensor(0x0344,0x00);
-	write_cmos_sensor(0x0345,0x18);
-	write_cmos_sensor(0x0346,0x00);
-	write_cmos_sensor(0x0347,0x14);
-	write_cmos_sensor(0x0348,0x0A);
-	write_cmos_sensor(0x0349,0x17);
-	write_cmos_sensor(0x034A,0x07);
-	write_cmos_sensor(0x034B,0x93);
-	write_cmos_sensor(0x034C,0x02);
-	write_cmos_sensor(0x034D,0x80);
-	write_cmos_sensor(0x034E,0x01);
-	write_cmos_sensor(0x034F,0xE0);
-	
-	write_cmos_sensor(0x0900,0x01);//2015.07.30
-	write_cmos_sensor(0x0901,0x44);
-	write_cmos_sensor(0x0381,0x00);
-	write_cmos_sensor(0x0383,0x03);
-	
-	write_cmos_sensor(0x0385,0x01);
-	write_cmos_sensor(0x0387,0x07);
-	write_cmos_sensor(0x0340,0x01);
-	write_cmos_sensor(0x0341,0xFC);
-	write_cmos_sensor(0x0342,0x0A);
-	write_cmos_sensor(0x0343,0xD8);
-	write_cmos_sensor(0x0200,0x00);
-	write_cmos_sensor(0x0201,0x00);
-	write_cmos_sensor(0x0202,0x01);
-	write_cmos_sensor(0x0203,0xEC);
-	write_cmos_sensor(0x3303,0x02);
-	write_cmos_sensor(0x3400,0x01);
-	// streaming ON
-	write_cmos_sensor(0x3C0D,0x04);
-	write_cmos_sensor(0x0100,0x01);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C0D,0x00);
+ B6_RUN(hs_video);
 }
 
 static void slim_video_setting(void)
 {
-	LOG_INF("E! HD 30fps\n");
-	// +++++++++++++++++++++++++++//                                                               
-// Reset for operation                                                                         
-	
-	//$MV1[MCLK:24,Width:1280,Height:720,Format:MIPI_RAW10,mipi_lane:2,mipi_datarate:836,pvi_pclk_inverwrite_cmos_sensor(0xe:0]);
-	// streaming OFF
-	write_cmos_sensor(0x0100,0x00);
-	//Delay 1 frame	 
-	mDELAY(33);
-	write_cmos_sensor(0x0136,0x18);
-	write_cmos_sensor(0x0137,0x00);
-	write_cmos_sensor(0x0305,0x06);
-	write_cmos_sensor(0x0306,0x18);
-	write_cmos_sensor(0x0307,0xA8);
-	write_cmos_sensor(0x0308,0x34);
-	write_cmos_sensor(0x0309,0x42);
-	write_cmos_sensor(0x3C1F,0x00);
-	write_cmos_sensor(0x3C17,0x00);
-	write_cmos_sensor(0x3C0B,0x04);
-	write_cmos_sensor(0x3C1C,0x47);
-	write_cmos_sensor(0x3C1D,0x15);
-	write_cmos_sensor(0x3C14,0x04);
-	write_cmos_sensor(0x3C16,0x00);
-	write_cmos_sensor(0x0820,0x03);
-	write_cmos_sensor(0x0821,0x44);
-	write_cmos_sensor(0x0114,0x01);
-	write_cmos_sensor(0x0344,0x00);
-	write_cmos_sensor(0x0345,0x18);
-	write_cmos_sensor(0x0346,0x01);
-	write_cmos_sensor(0x0347,0x04);
-	write_cmos_sensor(0x0348,0x0A);
-	write_cmos_sensor(0x0349,0x17);
-	write_cmos_sensor(0x034A,0x06);
-	write_cmos_sensor(0x034B,0xA3);
-	write_cmos_sensor(0x034C,0x05);
-	write_cmos_sensor(0x034D,0x00);
-	write_cmos_sensor(0x034E,0x02);
-	write_cmos_sensor(0x034F,0xD0);
-	write_cmos_sensor(0x0900,0x01);
-	write_cmos_sensor(0x0901,0x22);
-	write_cmos_sensor(0x0381,0x01);
-	write_cmos_sensor(0x0383,0x01);
-	write_cmos_sensor(0x0385,0x01);
-	write_cmos_sensor(0x0387,0x03);
-	write_cmos_sensor(0x0340,0x04);
-	write_cmos_sensor(0x0341,0x2A);
-	write_cmos_sensor(0x0342,0x14);
-	write_cmos_sensor(0x0343,0x80);
-	write_cmos_sensor(0x0200,0x00);
-	write_cmos_sensor(0x0201,0x00);
-	write_cmos_sensor(0x0202,0x03);
-	write_cmos_sensor(0x0203,0xDE);
-	write_cmos_sensor(0x3303,0x02);
-	write_cmos_sensor(0x3400,0x01);
-	// streaming ON
-	write_cmos_sensor(0x3C0D,0x04);
-	write_cmos_sensor(0x0100,0x01);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C22,0x00);
-	write_cmos_sensor(0x3C0D,0x00);
- 	
+ B6_RUN(slim_video);
 }
 
 
@@ -991,19 +530,62 @@ static void slim_video_setting(void)
  * Raw Samsung chip 0x5e80 is not a module identity. OTP page 4 module 7
  * maps to logical B6 0x5e84; never advertise B6 for another module.
  */
-static void b6_otp_start(unsigned int page)
+static int b6_read_checked(unsigned int reg, unsigned char *value)
 {
- write_cmos_sensor(0x0a00,4); write_cmos_sensor(0x0a02,page);
- write_cmos_sensor(0x0a00,1); mDELAY(2);
+ unsigned char address[2]={reg>>8,reg};
+ return iReadRegI2C(address,2,value,1,imgsensor.i2c_write_id)<0 ? -EIO : 0;
+}
+static int b6_write_checked(unsigned int reg, unsigned int value)
+{
+ unsigned char bytes[3]={reg>>8,reg,value};
+ return iWriteRegI2C(bytes,3,imgsensor.i2c_write_id)<0 ? -EIO : 0;
+}
+static int b6_otp_start(unsigned int page)
+{
+ if(b6_write_checked(0x0a00,4) || b6_write_checked(0x0a02,page) ||
+    b6_write_checked(0x0a00,1))return -EIO;
+ mDELAY(2); return 0;
 }
 static void b6_otp_stop(void)
 {
- write_cmos_sensor(0x0a00,4); write_cmos_sensor(0x0a00,0);
+ b6_write_checked(0x0a00,4); b6_write_checked(0x0a00,0);
+}
+static unsigned b6_word(const unsigned char *p){return (p[0]<<8)|p[1];}
+static int b6_apply_otp(void)
+{
+ unsigned char group2=0,group1=0,data[20],lsc=0,readback;
+ unsigned base=0,i,R,G,B,gains[4]; int err;
+ err=b6_otp_start(4);
+ if(!err)err=b6_read_checked(0x0a33,&group2);
+ if(!err && group2==1)base=0x0a1c;
+ else if(!err){err=b6_read_checked(0x0a1b,&group1);if(!err && group1==1)base=0x0a04;}
+ if(!err && !base)err=-ENODATA;
+ for(i=0;!err && i<sizeof(data);i++)err=b6_read_checked(base+i,&data[i]);
+ b6_otp_stop();
+ if(err)return err;
+ if(b6_otp_gains(b6_word(data+7),b6_word(data+11),b6_word(data+9),
+                 b6_word(data+16),b6_word(data+18),b6_word(data+14),&R,&G,&B))return -EINVAL;
+ gains[0]=G;gains[1]=R;gains[2]=B;gains[3]=G;
+ for(i=0;i<4;i++){
+  if(b6_write_checked(0x020e+2*i,gains[i]>>8) ||
+     b6_write_checked(0x020f+2*i,gains[i]))return -EIO;
+ }
+ for(i=0;i<8;i++){
+  if(b6_read_checked(0x020e+i,&readback))return -EIO;
+  if(readback!=((gains[i/2] >> (i%2?0:8))&255))return -EIO;
+ }
+ err=b6_otp_start(14);
+ if(!err)err=b6_read_checked(0x0a05,&lsc);
+ b6_otp_stop();
+ if(err)return err;
+ if(lsc==1 && (b6_write_checked(0x0b00,1) || b6_write_checked(0x3400,0)))return -EIO;
+ pr_info("Nikel B6 OTP: group-base=0x%x R=0x%x G=0x%x B=0x%x LSC-flag=%u readback=OK\n",base,R,G,B,lsc);
+ return 0;
 }
 static int b6_module_matches(void)
 {
  unsigned int base=0, module;
- b6_otp_start(4);
+ if(b6_otp_start(4)){b6_otp_stop();return 0;}
  /* Stock identification prefers group 1; WB application prefers group 2. */
  if (read_cmos_sensor(0x0a1b)==1) base=0x0a04;
  else if (read_cmos_sensor(0x0a33)==1) base=0x0a1c;
@@ -1068,6 +650,11 @@ static kal_uint32 open(void)
 
 	/* initail sequence write in  */
 	sensor_init();
+ if(b6_apply_otp()){
+  pr_err("Nikel B6: OTP validation/application failed\n");
+  write_cmos_sensor(0x0100,0);return ERROR_SENSOR_CONNECT_FAIL;
+ }
+
 
 	spin_lock(&imgsensor_drv_lock);
 

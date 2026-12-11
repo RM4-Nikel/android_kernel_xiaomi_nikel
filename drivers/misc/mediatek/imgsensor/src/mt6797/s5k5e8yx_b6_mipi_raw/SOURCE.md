@@ -25,6 +25,10 @@ Stock PowerOnList entry is at Image offset0x115ad30, starting with its name
 pointer. Six u32/u32/u32 records after the pointer:
 RST low1ms, AVDD2800000, DVDD1220000, DOVDD1800000, MCLK high, RST high5ms.
 This is a named B6 entry, preserving all other modules' power sequences.
+Platform adaptation: the sub-camera power dispatcher maps both the generic
+1200000 and stock B6 1220000 requests to 1210000 uV, respecting this kernel's
+existing VCAMD regulator limit. The named stock request is retained for provenance;
+raising the regulator constraint is intentionally unnecessary.
 
 ## Register programs
 

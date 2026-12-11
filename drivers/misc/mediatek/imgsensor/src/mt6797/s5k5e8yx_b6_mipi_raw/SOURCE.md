@@ -25,10 +25,14 @@ Stock PowerOnList entry is at Image offset0x115ad30, starting with its name
 pointer. Six u32/u32/u32 records after the pointer:
 RST low1ms, AVDD2800000, DVDD1220000, DOVDD1800000, MCLK high, RST high5ms.
 This is a named B6 entry, preserving all other modules' power sequences.
-Platform adaptation: the sub-camera power dispatcher maps both the generic
-1200000 and stock B6 1220000 requests to 1210000 uV, respecting this kernel's
-existing VCAMD regulator limit. The named stock request is retained for provenance;
-raising the regulator constraint is intentionally unnecessary.
+Stock supply adaptation: The sub-camera DVDD (DT property vcamd_sub-supply) must
+reference VGP3, as the stock DT phandle0x2f resolves to ldo_vgp3 and the TWRP
+probe logs regulator_set_voltage_sel(name=vgp3 selector=3) at1220000 uV.
+The previous source tree incorrectly used main VCAMD, whose1210000 uV limit
+led to a misleading clamp. B6 now keeps the stock1220000 uV on VGP3; the
+legacy generic1200000 adjustment is not applied to B6. Main supplies and
+main2 bindings are unchanged.
+
 
 ## Register programs
 

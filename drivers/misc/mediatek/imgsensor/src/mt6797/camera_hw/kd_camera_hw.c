@@ -848,7 +848,7 @@ BOOL hwpoweron(PowerInformation pwInfo, char *mode_name)
 		} else if (pinSetIdx == 1) {
 			if (PowerCustList.PowerCustInfo[CUST_SUB_DVDD].Gpio_Pin == GPIO_UNSUPPORTED) {
 				PK_DBG("[CAMERA SENSOR] Sub camera VCAM_D power on");
-				if (pwInfo.Voltage == Vol_1200 || pwInfo.Voltage == Vol_1220) {
+				if (pwInfo.Voltage == Vol_1200) {
 					/* nikel vcamd LDO max is 1210000uV; 1220000 makes
 					 * regulator_set_voltage() fail ("unsupportable
 					 * voltage range: 1220000-1210000uV"), which fails

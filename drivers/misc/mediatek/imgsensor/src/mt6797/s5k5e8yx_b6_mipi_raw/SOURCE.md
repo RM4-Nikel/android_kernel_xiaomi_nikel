@@ -89,3 +89,17 @@ The first live candidate produced R13d/G10a/B100 despite matching ID/module.
 The saved stock gains10d/100/116 remain the runtime acceptance criterion;
 testing only the arithmetic helper with already-decoded values missed this
 parsing error. The source now uses golden R14/B16/G18.
+
+## Orientation companion registers
+
+Stock set_mirror_flip at0xffffffc00062d298 uses a four-entry signed-byte jump
+table at0xffffffc000c840ac. Cases0/1/2/3 target62d368/62d32c/62d2f0/62d3a4.
+Each writes0101=case followed by323b/3301/3321 respectively:
+normal00/00/04, horizontal00/02/0c, vertical02/04/14, HV02/06/1c.
+The generic ALPS function only wrote0101, leaving these companion registers
+at prior/default values. Restore all four writes after each mode transition.
+The precise analogue/ISP interpretation of these undocumented registers is
+not claimed; stock behavior, rather than a guessed black offset, is restored.
+User reported front-camera red tint even with an opaque covered lens; a
+stock-kernel A/B test and candidate test are required to assess improvement.
+No OTP coefficient or userspace tuning change accompanies this correction.

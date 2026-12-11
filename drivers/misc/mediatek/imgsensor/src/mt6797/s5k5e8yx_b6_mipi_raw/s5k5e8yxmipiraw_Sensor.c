@@ -410,37 +410,24 @@ static void ihdr_write_shutter_gain(kal_uint16 le, kal_uint16 se, kal_uint16 gai
 
 static void set_mirror_flip(kal_uint8 image_mirror)
 {
-	LOG_INF("image_mirror = %d\n", image_mirror);
-
-	/********************************************************
-	   *
-	   *   0x3820[2] ISP Vertical flip
-	   *   0x3820[1] Sensor Vertical flip
-	   *
-	   *   0x3821[2] ISP Horizontal mirror
-	   *   0x3821[1] Sensor Horizontal mirror
-	   *
-	   *   ISP and Sensor flip or mirror register bit should be the same!!
-	   *
-	   ********************************************************/
-	
-	switch (image_mirror) {
-		case IMAGE_NORMAL:
-			write_cmos_sensor(0x0101,0x00);  
-			break;
-		case IMAGE_H_MIRROR:
-			write_cmos_sensor(0x0101,0x01);
-			break;
-		case IMAGE_V_MIRROR:
-			write_cmos_sensor(0x0101,0x02);		
-			break;
-		case IMAGE_HV_MIRROR:
-			write_cmos_sensor(0x0101,0x03);
-			break;
-		default:
-			LOG_INF("Error image_mirror setting\n");
-	}
-
+ /* B6 stock set_mirror_flip (0xffffffc00062d298): orientation includes
+  * three companion register values absent from the generic ALPS sensor.
+  * Rows: normal, horizontal, vertical, horizontal+vertical.
+  */
+ static const kal_uint8 phase[4][3] = {
+  {0x00, 0x00, 0x04},
+  {0x00, 0x02, 0x0c},
+  {0x02, 0x04, 0x14},
+  {0x02, 0x06, 0x1c},
+ };
+ if (image_mirror > IMAGE_HV_MIRROR) return;
+ write_cmos_sensor(0x0101, image_mirror);
+ write_cmos_sensor(0x323b, phase[image_mirror][0]);
+ write_cmos_sensor(0x3301, phase[image_mirror][1]);
+ write_cmos_sensor(0x3321, phase[image_mirror][2]);
+ pr_info("Nikel B6 orientation: mode=%u readback 0101=%x 323b=%x 3301=%x 3321=%x\n",
+         image_mirror, read_cmos_sensor(0x0101), read_cmos_sensor(0x323b),
+         read_cmos_sensor(0x3301), read_cmos_sensor(0x3321));
 }
 
 /*************************************************************************

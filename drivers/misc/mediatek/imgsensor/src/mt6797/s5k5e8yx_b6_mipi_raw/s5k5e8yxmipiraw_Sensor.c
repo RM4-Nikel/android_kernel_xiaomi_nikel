@@ -567,11 +567,11 @@ static int b6_apply_otp(void)
                  b6_word(data+16),b6_word(data+18),b6_word(data+14),&R,&G,&B))return -EINVAL;
  gains[0]=G;gains[1]=R;gains[2]=B;gains[3]=G;
  for(i=0;i<4;i++){
-  if(b6_write_checked(0x020e+2*i,gains[i]>>8) ||
+  if(b6_write_checked(0x020e + 2*i,gains[i]>>8) ||
      b6_write_checked(0x020f+2*i,gains[i]))return -EIO;
  }
  for(i=0;i<8;i++){
-  if(b6_read_checked(0x020e+i,&readback))return -EIO;
+  if(b6_read_checked(0x020e + i,&readback))return -EIO;
   if(readback!=((gains[i/2] >> (i%2?0:8))&255))return -EIO;
  }
  err=b6_otp_start(14);

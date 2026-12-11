@@ -179,6 +179,12 @@ PowerUp PowerOnList = {
 	  },
 #endif
 
+#if defined(S5K5E8YX_B6_MIPI_RAW)
+ {SENSOR_DRVNAME_S5K5E8YX_B6_MIPI_RAW,
+  {{RST,Vol_Low,1}, {AVDD,Vol_2800,0}, {DVDD,Vol_1220,0},
+   {DOVDD,Vol_1800,0}, {SensorMCLK,Vol_High,0}, {RST,Vol_High,5}}},
+#endif
+
 #if defined(S5K5E8YX_MIPI_RAW)
 	 {SENSOR_DRVNAME_S5K5E8YX_MIPI_RAW,
 	  {

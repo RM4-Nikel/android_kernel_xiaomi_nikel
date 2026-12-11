@@ -107,4 +107,4 @@ No OTP coefficient or userspace tuning change accompanies this correction.
 On-device result: Boot #9 repeatedly read back0101=3/323b=2/3301=6/3321=1c.
 User confirmed the opaque covered-lens red cast disappeared and normal front
 photo looks correct; stock-kernel control had also removed the cast. See
-Documentation/nikel/front-b6-tint-20261211.md for scope and rollback hashes.
+the cm13-test branch for scope and rollback hashes.

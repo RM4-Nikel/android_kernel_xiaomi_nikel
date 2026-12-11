@@ -1,0 +1,25 @@
+# Xiaomi Redmi Note 4 (Nikel) kernel
+
+Linux 3.18 kernel for MediaTek MT6797 and LineageOS 13.0.
+
+## Android build
+
+Checkout this repository at `kernel/xiaomi/nikel` on `cm-13.0`.
+The Nikel device tree selects `nikel_defconfig` and `Image.gz-dtb`, using the
+AArch64 GCC 4.9 prebuilt. Building the Android product builds the kernel.
+
+## Standalone build
+
+```sh
+make O="$NIKEL_KERNEL_OUT" ARCH=arm64 CROSS_COMPILE="$NIKEL_GCC_PREFIX" nikel_defconfig
+make -j6 O="$NIKEL_KERNEL_OUT" ARCH=arm64 CROSS_COMPILE="$NIKEL_GCC_PREFIX" Image.gz-dtb
+```
+
+Use source/output paths without spaces. `NIKEL_GCC_PREFIX` is the complete
+compiler prefix ending in `aarch64-linux-android-`.
+Pair the kernel with Nikel's source sensors HAL and
+`NIKEL_SENSORS_CUSTOM_KERNEL_BMI_FRAME=true`.
+Stock camera tuning/metadata remain required; B6 OTP is applied in the kernel.
+
+Development reports and experimental revisions are on `cm13-test`.
+See [COPYING](COPYING) for licensing and individual source notices for attribution.

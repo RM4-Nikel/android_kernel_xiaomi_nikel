@@ -153,6 +153,15 @@ UINT32 T8EV5_YUV_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 //! 2. This file should be the same as mediatek\custom\common\hal\imgsensor\src\sensorlist.cpp
 ACDK_KD_SENSOR_INIT_FUNCTION_STRUCT kdSensorList[MAX_NUM_OF_SUPPORT_SENSOR+1] =
 {
+#if defined(S5K5E8YX_B6_MIPI_RAW)
+/* Nikel's deployed libcameracustom indexes the stock eight-slot table.
+ * Unimplemented suppliers must fail SET_DRIVER, never impersonate B6.
+ * Index 1 is the existing genuine S5K3L8; index 5 is OTP-identified B6.
+ */
+    [1] = {S5K3L8_SENSOR_ID, SENSOR_DRVNAME_S5K3L8_MIPI_RAW, S5K3L8_MIPI_RAW_SensorInit},
+    [5] = {S5K5E8YX_B6_SENSOR_ID, SENSOR_DRVNAME_S5K5E8YX_B6_MIPI_RAW, S5K5E8YX_B6_MIPI_RAW_SensorInit},
+#else
+
 /*IMX*/
 #if defined(IMX362_MIPI_RAW)
     {IMX362_SENSOR_ID, SENSOR_DRVNAME_IMX362_MIPI_RAW, IMX362_MIPI_RAW_SensorInit},
@@ -515,6 +524,7 @@ ACDK_KD_SENSOR_INIT_FUNCTION_STRUCT kdSensorList[MAX_NUM_OF_SUPPORT_SENSOR+1] =
 
 /*  ADD sensor driver before this line */
     {0,{0},NULL}, //end of list
+#endif
 };
 //e_add new sensor driver here
 

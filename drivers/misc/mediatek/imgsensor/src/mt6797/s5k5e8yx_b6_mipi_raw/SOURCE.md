@@ -66,3 +66,14 @@ gains, unity, both minimum-gain branches and invalid/overflow inputs.
 No userspace tuning, metadata provider, 3A libraries or second OTP multiplier
 is changed. This is an initial source reconstruction, not a claim of complete
 stock behavioral equivalence across every feature-control case or supplier.
+
+## Kernel/userspace slot ABI
+
+The stock sensor list recovered from TWRP's kernel at virtual0xffffffc00120a390
+has OV13853 at0, S5K3L8 at1, its supplier variants at2..4, B6 at5 and B6
+supplier variants at6..7. HAL passes these indexes directly in SET_DRIVER.
+For the Nikel B6 build, kernel slot1 retains S5K3L8 and slot5 selects B6.
+Unsupported supplier slots remain null and fail SET_DRIVER; they are not
+mapped to another supplier's calibration. Generic builds keep their old list.
+The first test Boot had B6 at2 and enumerated only one camera; it is not a
+validated camera fix. I2C timeout analysis continues with the corrected slots.

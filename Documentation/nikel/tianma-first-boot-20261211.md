@@ -1,5 +1,7 @@
 # Tianma NT35596 Phantom: first corrected Boot, 2026-12-11
 
+> Historical checkpoint: see [current working state](working-checkpoint-20261211.md) for later camera/sensor fixes and user-confirmed FM/wired-headphone results.
+
 Driver commit: 8a405ae6. Test branch test/cm13-upstream-20261211.
 Stock-derived Nikel table provenance and limitations are in the driver's SOURCE.md.
 No B6/OTP, tuning, userspace HAL, default device-tree kernel, System/Data or

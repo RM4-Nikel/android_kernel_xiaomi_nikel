@@ -1,5 +1,7 @@
 # BMI160 custom-kernel compatibility, 2026-12-11
 
+> Historical checkpoint: see [current working state](working-checkpoint-20261211.md) for later camera/sensor fixes and user-confirmed FM/wired-headphone results.
+
 User reported working on Tianma kernel #3: screen, touch, sound, vibration,
 auto-brightness, LED, Wi-Fi, mobile network, ALS/proximity and magnetometer.
 User reported failing accelerometer, gyro, compass and absent front camera.

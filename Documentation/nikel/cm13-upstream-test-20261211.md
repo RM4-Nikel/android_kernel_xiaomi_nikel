@@ -1,5 +1,7 @@
 # Nikel CM13: upstream kernel candidate, 2026-12-11
 
+> Historical checkpoint: see [current working state](working-checkpoint-20261211.md) for later camera/sensor fixes and user-confirmed FM/wired-headphone results.
+
 ## Provenance and scope
 
 Base: RM4-Nikel/android_kernel_xiaomi_nikel master 70e2df0c7b9efa37b920a291ad6e32ac92d4ca98.

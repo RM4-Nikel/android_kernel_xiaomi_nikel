@@ -54,7 +54,7 @@ changed. These programs still need camera/runtime tests on the new kernel.
 Apply WB once at open, after stock initial sensor stream-on. OTP-WB selects
 group2 first (page4 flag0x0a33), then group1(flag0x0a1b). Read20 bytes from
 base0x0a1c/0x0a04. Unit R/B/G are big-endian words at offsets7/9/11; golden
-B/R/G at offsets14/16/18. Normalize R and B by each module's own G using 1024
+R/B/G at offsets14/16/18. Normalize R and B by each module's own G using 1024
 fixed point, derive golden/unit ratios at scale1000, and normalize gains so
 minimum channel gain is256. Write G,R,B,G to0x020e..0x0215 and verify each byte.
 This reproduces saved stock R=0x10d,G=0x100,B=0x116 for the actual unit/golden
@@ -81,3 +81,11 @@ Unsupported supplier slots remain null and fail SET_DRIVER; they are not
 mapped to another supplier's calibration. Generic builds keep their old list.
 The first test Boot had B6 at2 and enumerated only one camera; it is not a
 validated camera fix. I2C timeout analysis continues with the corrected slots.
+
+Runtime correction: the first source reconstruction transposed golden R and B.
+Stock open disassembly0x62fa74..0x62fad0 maps global+0x25/26 to golden R
+(OTP base+14), global+0x27/28 to B (base+16), +0x29/2a to G (base+18).
+The first live candidate produced R13d/G10a/B100 despite matching ID/module.
+The saved stock gains10d/100/116 remain the runtime acceptance criterion;
+testing only the arithmetic helper with already-decoded values missed this
+parsing error. The source now uses golden R14/B16/G18.

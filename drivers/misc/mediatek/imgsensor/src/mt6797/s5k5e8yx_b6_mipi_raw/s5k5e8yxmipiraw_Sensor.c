@@ -564,7 +564,7 @@ static int b6_apply_otp(void)
  b6_otp_stop();
  if(err)return err;
  if(b6_otp_gains(b6_word(data+7),b6_word(data+11),b6_word(data+9),
-                 b6_word(data+16),b6_word(data+18),b6_word(data+14),&R,&G,&B))return -EINVAL;
+                 b6_word(data+14),b6_word(data+18),b6_word(data+16),&R,&G,&B))return -EINVAL;
  gains[0]=G;gains[1]=R;gains[2]=B;gains[3]=G;
  for(i=0;i<4;i++){
   if(b6_write_checked(0x020e + 2*i,gains[i]>>8) ||

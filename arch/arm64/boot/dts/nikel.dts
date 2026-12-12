@@ -513,6 +513,7 @@
 	#size-cells = <0>;
 
 	fpc1145@0 {
+		status = "disabled";
 		compatible = "fpc,fpc1020";
 		reg = <0>;
 		spi-max-frequency = <16000000>;
@@ -529,9 +530,8 @@
 };
 
 /*
- * Goodix fingerprint on SPI0, using the controller's pad-macro pads.
- * Do NOT add a pinmux here: GPIO58 belongs to the touch panel's
- * regulator enable (ctp_pins_regulator_en_output*).
+ * Goodix TEE uses the same SPI1 pad-macro controller as the stock
+ * FPC clock bridge. SPI0 is only the legacy stock discovery node.
  */
 &pio {
 	fp_default: fp_default {
@@ -587,7 +587,7 @@
 	status = "okay";
 };
 
-&spi0 {
+&spi1 {
 	#address-cells = <1>;
 	#size-cells = <0>;
 

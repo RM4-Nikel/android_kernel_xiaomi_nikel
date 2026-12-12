@@ -1617,6 +1617,11 @@ static int gf_probe(struct spi_device *spi)
 	gf_get_gpio_dts_info();
 	gf_get_sensor_dts_info();
 
+	/* Stock TEE Drspi uses SPI1 through the FPC clock bridge. Select
+	 * its existing board pin states before the first REE/TEE transfer. */
+	if (spi->master->bus_num == 1)
+		spi_set_pinctrl(1);
+
 	/*enable the power*/
 	gf_hw_power_enable(1);
 	gf_bypass_flash_gpio_cfg();

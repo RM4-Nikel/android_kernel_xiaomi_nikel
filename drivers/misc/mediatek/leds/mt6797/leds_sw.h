@@ -22,6 +22,9 @@ enum mt65xx_led_type {
 	 * had nothing to talk to.
 	 */
 	MT65XX_LED_TYPE_FLASHLIGHT,
+	/* Stock kpoc_charger uses the existing Nikel yellow DT node.
+	 * Append it to preserve the numeric IDs of existing LED types. */
+	MT65XX_LED_TYPE_YELLOW,
 	MT65XX_LED_TYPE_TOTAL,
 };
 

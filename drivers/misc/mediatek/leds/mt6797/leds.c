@@ -134,6 +134,7 @@ char *leds_name[MT65XX_LED_TYPE_TOTAL] = {
 	"button-backlight",
 	"lcd-backlight",
 	"flashlight",
+	"yellow",
 };
 
 struct cust_mt65xx_led *pled_dtsi = NULL;

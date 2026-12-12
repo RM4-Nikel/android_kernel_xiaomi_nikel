@@ -4,7 +4,7 @@ Linux 3.18 kernel for MediaTek MT6797 and LineageOS 13.0.
 
 ## Android build
 
-Checkout this repository at `kernel/xiaomi/nikel` on `cm-13.0`.
+Checkout this repository at `kernel/xiaomi/nikel` on `cm-13.0-test` for testing.
 The Nikel device tree selects `nikel_defconfig` and `Image.gz-dtb`, using the
 AArch64 GCC 4.9 prebuilt. Building the Android product builds the kernel.
 
@@ -21,5 +21,10 @@ Pair the kernel with Nikel's source sensors HAL and
 `NIKEL_SENSORS_CUSTOM_KERNEL_BMI_FRAME=true`.
 Stock camera tuning/metadata remain required; B6 OTP is applied in the kernel.
 
-Development reports and experimental revisions are on `cm13-test`.
+Consumer IR uses the stock Nikel ABI: alternating 32-bit mark/space durations
+in microseconds. The driver generates the carrier on GPIO135/PWM0.
+Run `gcc tools/nikel/tests/irtx-pattern.c -o /tmp/irtx-pattern-test` and
+`/tmp/irtx-pattern-test` to check encoding and input validation.
+
+Active development is on `cm-13.0-test`; `cm13-test` preserves older reports.
 See [COPYING](COPYING) for licensing and individual source notices for attribution.

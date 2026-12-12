@@ -18,17 +18,33 @@ static int irtx_pattern_duration(const u32 *pattern, size_t slices, u32 *total)
 	return 0;
 }
 
-/* PWM memory mode reads each u32 LSB first, one bit per microsecond.
- * The caller zeroes the buffer, including the final partial word. */
-static void irtx_pattern_encode(const u32 *pattern, size_t slices, u32 *wave)
+/* PWM_A goes directly to the IR transistor: one mark carrier cycle is
+ * LSB-first 01, a space cycle is 00. Each bit lasts half a carrier period.
+ * Use the actual 26 MHz tick period to avoid cumulative frequency drift. */
+static u32 irtx_pattern_cycles(u32 duration, u32 period_ticks)
+{
+	return ((u64)duration * 26 + period_ticks / 2) / period_ticks;
+}
+
+static u32 irtx_pattern_bits(const u32 *pattern, size_t slices, u32 period_ticks)
 {
 	size_t i;
-	u32 bit = 0, j;
+	u32 bits = 0;
+	for (i = 0; i < slices; i++)
+		bits += irtx_pattern_cycles(pattern[i], period_ticks) * 2;
+	return bits;
+}
 
+static void irtx_pattern_encode(const u32 *pattern, size_t slices,
+			       u32 period_ticks, u32 *wave)
+{
+	size_t i;
+	u32 bit = 0, j, cycles;
 	for (i = 0; i < slices; i++) {
+		cycles = irtx_pattern_cycles(pattern[i], period_ticks);
 		if (!(i & 1))
-			for (j = 0; j < pattern[i]; j++)
-				wave[(bit + j) / 32] |= 1U << ((bit + j) % 32);
-		bit += pattern[i];
+			for (j = 0; j < cycles; j++)
+				wave[(bit + 2*j) / 32] |= 1U << ((bit + 2*j) % 32);
+		bit += cycles * 2;
 	}
 }

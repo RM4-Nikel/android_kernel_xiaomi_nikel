@@ -337,7 +337,7 @@ static ssize_t dev_char_write(struct file *file, const char __user *buf, size_t 
 	dma_addr_t wave_phy;
 	void *wave_vir;
 	int ret;
-	u32 *pattern, total_us;
+	u32 *pattern, total_us, half_ticks, bits;
 	size_t wave_bytes, buf_size;
 
 	if (!count || count % sizeof(u32) ||
@@ -351,7 +351,19 @@ static ssize_t dev_char_write(struct file *file, const char __user *buf, size_t 
 		kfree(pattern);
 		return ret;
 	}
-	buf_size = DIV_ROUND_UP(total_us, 32);
+	half_ticks = 26000000U / mt_irtx_dev.carrier_freq / 2;
+	if (!half_ticks || half_ticks > 65536) {
+		kfree(pattern);
+		return -EINVAL;
+	}
+	bits = irtx_pattern_bits(pattern, count / sizeof(u32), half_ticks * 2);
+	if (!bits) {
+		kfree(pattern);
+		return -EINVAL;
+	}
+	buf_size = DIV_ROUND_UP(bits, 32);
+	irtx_pwm_config.PWM_MODE_MEMORY_REGS.HDURATION = half_ticks - 1;
+	irtx_pwm_config.PWM_MODE_MEMORY_REGS.LDURATION = half_ticks - 1;
 	wave_bytes = buf_size * sizeof(u32);
 	wave_vir = dma_alloc_coherent(&mt_irtx_dev.plat_dev->dev, wave_bytes,
 				      &wave_phy, GFP_KERNEL);
@@ -360,7 +372,7 @@ static ssize_t dev_char_write(struct file *file, const char __user *buf, size_t 
 		return -ENOMEM;
 	}
 	memset(wave_vir, 0, wave_bytes);
-	irtx_pattern_encode(pattern, count / sizeof(u32), wave_vir);
+	irtx_pattern_encode(pattern, count / sizeof(u32), half_ticks * 2, wave_vir);
 	kfree(pattern);
 	pr_info("[IRTX] duration slices=%zu total_us=%u pwm_bytes=%zu\n",
 		count / sizeof(u32), total_us, wave_bytes);

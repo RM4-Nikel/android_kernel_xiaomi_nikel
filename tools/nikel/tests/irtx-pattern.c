@@ -5,28 +5,25 @@
 #include <string.h>
 #include <stdio.h>
 typedef uint32_t u32;
+typedef uint64_t u64;
 #include "../../../drivers/misc/mediatek/irtx/mt6797/irtx_pattern.h"
+typedef uint64_t u64_unused;
 int main(void)
 {
- u32 p[] = {31, 2, 2}, total, wave[2] = {0};
+ u32 p[] = {400,50,50}, total, wave[2] = {0};
  u32 zero[] = {0}, overflow[] = {2000000,1}, huge[] = {UINT32_MAX};
- assert(!irtx_pattern_duration(p, 3, &total) && total == 35);
- irtx_pattern_encode(p, 3, wave);
- assert(wave[0] == 0x7fffffff && wave[1] == 6);
- assert(irtx_pattern_duration(zero, 1, &total) == -EINVAL);
- assert(irtx_pattern_duration(p, 0, &total) == -EINVAL);
- assert(irtx_pattern_duration(p, 65537, &total) == -EINVAL);
- assert(irtx_pattern_duration(overflow, 2, &total) == -EINVAL);
- assert(irtx_pattern_duration(huge, 1, &total) == -EINVAL);
- /* Compare every bit against an independent alternating-duration walk. */
- { u32 pattern[] = {9000,4500,560,1690,560,560,560};
-   u32 output[600] = {0}, bit = 0; size_t i; unsigned j;
-   assert(!irtx_pattern_duration(pattern,7,&total));
-   irtx_pattern_encode(pattern,7,output);
-   for(i=0;i<7;i++) for(j=0;j<pattern[i];j++,bit++)
-     assert(((output[bit/32]>>(bit%32))&1) == !(i&1));
-   for(;bit%32;bit++) assert(!((output[bit/32]>>(bit%32))&1));
- }
- puts("IR duration validation, word boundaries and waveform passed");
+ assert(!irtx_pattern_duration(p,3,&total) && total==500);
+ /* 40 kHz: 650 ticks/cycle; 16 mark, 2 space, 2 mark cycles. */
+ assert(irtx_pattern_bits(p,3,650)==40);
+ irtx_pattern_encode(p,3,650,wave);
+ assert(wave[0]==0x55555555 && wave[1]==0x50);
+ assert(irtx_pattern_duration(zero,1,&total)==-EINVAL);
+ assert(irtx_pattern_duration(p,0,&total)==-EINVAL);
+ assert(irtx_pattern_duration(p,65537,&total)==-EINVAL);
+ assert(irtx_pattern_duration(overflow,2,&total)==-EINVAL);
+ assert(irtx_pattern_duration(huge,1,&total)==-EINVAL);
+ assert(irtx_pattern_cycles(9000,684)==342);
+ assert(irtx_pattern_cycles(4500,684)==171);
+ puts("IR duration validation, carrier cycles, word boundaries and zero padding passed");
  return 0;
 }

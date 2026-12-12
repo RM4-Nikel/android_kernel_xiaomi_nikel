@@ -246,6 +246,9 @@ static int gf_get_gpio_dts_info(void)
 		g_gf_dev->pins_reset_low = NULL;
 	}
 
+	g_gf_dev->pins_power_on = pinctrl_lookup_state(g_gf_dev->pinctrl_gpios, "power_on");
+	g_gf_dev->pins_power_off = pinctrl_lookup_state(g_gf_dev->pinctrl_gpios, "power_off");
+
 	gf_debug(DEBUG_LOG, "%s, get pinctrl done\n", __func__);
 #endif
 	return 0;
@@ -270,12 +273,19 @@ static int gf_get_sensor_dts_info(void)
 
 static void gf_hw_power_enable(u8 bonoff)
 {
-	/* TODO: LDO configure */
-#if 0
-	if (bonoff)
-		hwPowerOn(MT6331_POWER_LDO_VIBR, VOL_2800, "fingerprint");
-	else
-		hwPowerDown(MT6331_POWER_LDO_VIBR, "fingerprint");
+#ifdef CONFIG_OF
+	struct pinctrl_state *state = bonoff ? g_gf_dev->pins_power_on :
+					     g_gf_dev->pins_power_off;
+	int ret;
+
+	/* Nikel stock powers the sensor through GPIO139, not the VIBR LDO. */
+	if (!IS_ERR_OR_NULL(g_gf_dev->pinctrl_gpios) && !IS_ERR_OR_NULL(state)) {
+		ret = pinctrl_select_state(g_gf_dev->pinctrl_gpios, state);
+		if (ret)
+			gf_debug(ERR_LOG, "sensor power %u failed: %d\n", bonoff, ret);
+		else if (bonoff)
+			usleep_range(1000, 1100);
+	}
 #endif
 }
 

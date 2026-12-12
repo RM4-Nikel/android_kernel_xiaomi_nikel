@@ -542,6 +542,22 @@
 		};
 	};
 
+	fp_power_on: fp_power_on {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO139__FUNC_GPIO139>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	fp_power_off: fp_power_off {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO139__FUNC_GPIO139>;
+			slew-rate = <1>;
+			output-low;
+		};
+	};
+
 	fp_reset_high: fp_reset_high {
 		pins_cmd_dat {
 			pins = <PINMUX_GPIO43__FUNC_GPIO43>;
@@ -562,10 +578,12 @@
 &goodix_fp {
 	interrupt-parent = <&eintc>;
 	interrupts = <86 IRQ_TYPE_EDGE_FALLING>;
-	pinctrl-names = "default", "reset_high", "reset_low";
+	pinctrl-names = "default", "reset_high", "reset_low", "power_on", "power_off";
 	pinctrl-0 = <&fp_default>;
 	pinctrl-1 = <&fp_reset_high>;
 	pinctrl-2 = <&fp_reset_low>;
+	pinctrl-3 = <&fp_power_on>;
+	pinctrl-4 = <&fp_power_off>;
 	status = "okay";
 };
 

@@ -49,6 +49,7 @@
 #endif				/* defined(CONFIG_MTK_LEGACY) */
 
 #include "mt_irtx.h"
+#include "irtx_pattern.h"
 
 #if !defined(CONFIG_PINCTRL_MT6797)
 #ifdef GPIO_IRTX_OUT_PIN
@@ -336,20 +337,33 @@ static ssize_t dev_char_write(struct file *file, const char __user *buf, size_t 
 	dma_addr_t wave_phy;
 	void *wave_vir;
 	int ret;
-	int buf_size = (count + 3) / 4;	/* when count is 5... */
+	u32 *pattern, total_us;
+	size_t wave_bytes, buf_size;
 
-	pr_debug("[IRTX] irtx write len=0x%x, pwm=%d\n", (unsigned int)count,
-		(unsigned int)irtx_pwm_config.pwm_no);
-	wave_vir = dma_alloc_coherent(&mt_irtx_dev.plat_dev->dev, count, &wave_phy, GFP_KERNEL);
+	if (!count || count % sizeof(u32) ||
+	    count / sizeof(u32) > NIKEL_IR_MAX_SLICES)
+		return -EINVAL;
+	pattern = memdup_user(buf, count);
+	if (IS_ERR(pattern))
+		return PTR_ERR(pattern);
+	ret = irtx_pattern_duration(pattern, count / sizeof(u32), &total_us);
+	if (ret) {
+		kfree(pattern);
+		return ret;
+	}
+	buf_size = DIV_ROUND_UP(total_us, 32);
+	wave_bytes = buf_size * sizeof(u32);
+	wave_vir = dma_alloc_coherent(&mt_irtx_dev.plat_dev->dev, wave_bytes,
+				      &wave_phy, GFP_KERNEL);
 	if (!wave_vir) {
-		pr_err("[IRTX] alloc memory fail\n");
+		kfree(pattern);
 		return -ENOMEM;
 	}
-	ret = copy_from_user(wave_vir, buf, count);
-	if (ret) {
-		pr_err("[IRTX] write, copy from user fail %d\n", ret);
-		goto exit;
-	}
+	memset(wave_vir, 0, wave_bytes);
+	irtx_pattern_encode(pattern, count / sizeof(u32), wave_vir);
+	kfree(pattern);
+	pr_info("[IRTX] duration slices=%zu total_us=%u pwm_bytes=%zu\n",
+		count / sizeof(u32), total_us, wave_bytes);
 
 	mt_set_intr_enable(0);
 	mt_set_intr_enable(1);
@@ -383,13 +397,17 @@ static ssize_t dev_char_write(struct file *file, const char __user *buf, size_t 
 	ret = pwm_set_spec_config(&irtx_pwm_config);
 	pr_debug("[IRTX] pwm is triggered, %d\n", ret);
 
-	msleep(count * 8 / 1000);
+	if (ret) {
+		ret = -EIO;
+		goto exit;
+	}
+	msleep(DIV_ROUND_UP(total_us, 1000));
 	msleep(100);
 	ret = count;
 
 exit:
 	pr_debug("[IRTX] done, clean up\n");
-	dma_free_coherent(&mt_irtx_dev.plat_dev->dev, count, wave_vir, wave_phy);
+	dma_free_coherent(&mt_irtx_dev.plat_dev->dev, wave_bytes, wave_vir, wave_phy);
 	/* SWO=0 */
 	irtx_write32(mt_irtx_dev.reg_base, IRTXCFG, irtx_read32(mt_irtx_dev.reg_base, IRTXCFG) & 0xFFFFFFF7);
 	/* STRT=0 */

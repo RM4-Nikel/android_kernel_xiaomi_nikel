@@ -1,3 +1,14 @@
+# LineageOS 16 Nikel kernel port
+
+Active port branch: `lineage-16.0-test`; preserved working release: `cm-13.0`.
+This branch starts from the working Nikel 3.18.22 kernel. No Binder backport or
+Pie boot validation has been completed yet. Keep board drivers and calibration;
+compare SHIFT/Halium changes individually, without importing their device tree.
+The current Binder only registers /dev/binder; multi-context hwbinder support
+is a prerequisite for the selected HIDL path.
+
+---
+
 # Xiaomi Redmi Note 4 (Nikel) kernel
 
 Linux 3.18 kernel for MediaTek MT6797 and LineageOS 13.0.
@@ -26,5 +37,5 @@ in microseconds. The driver generates the carrier on GPIO135/PWM0.
 Run `gcc tools/nikel/tests/irtx-pattern.c -o /tmp/irtx-pattern-test` and
 `/tmp/irtx-pattern-test` to check encoding and input validation.
 
-The current working branch is `cm-13.0`; previous test branches are retained.
+The following section describes the preserved CM13 baseline.
 See [COPYING](COPYING) for licensing and individual source notices for attribution.

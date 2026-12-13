@@ -20,3 +20,13 @@ A separate diagnostic commit removes the duplicate 256-KiB pstore console
 setting, retaining 64 KiB so installed TWRP can read the same physical layout.
 Board drivers, Binder and device tree are unchanged by these SELinux changes.
 Runtime load and hardware checks remain required after compilation.
+
+After xperms, on-device policy load succeeded and init reached SetMmapRndBits,
+then rebooted because /proc/sys/vm/mmap_rnd_bits was absent. Real mmap entropy
+controls for ARM64/compat are adapted from only the related sections of the same
+SHIFT donor: arch Kconfig, mm declarations, bounded sysctls and randomization.
+No unrelated donor MM changes are imported. The upstream get_random_long
+prerequisite is ec9ee4acd97c0039a61c0ae4f12705767ae62153. This implements the
+upstream d07e22597d1d / 8f0d3aa9de57 / 5ef11c35ce86 features cited by Pie init.
+Nikel's 4-KiB/39-bit VA supports 24 native and 16 compat entropy bits. Init's
+entropy validation remains unchanged.

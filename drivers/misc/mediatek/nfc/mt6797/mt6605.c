@@ -939,10 +939,7 @@ static long mt6605_dev_unlocked_ioctl(struct file *filp, unsigned int cmd,
 			break;
 		}
 		return 0;
-	}
-
-	if ((tmp_gpio != MTK_NFC_GPIO_EN_B) && (tmp_gpio != MTK_NFC_GPIO_SYSRST_B)
-	    && (tmp_gpio != MTK_NFC_GPIO_EINT) && (tmp_gpio != MTK_NFC_GPIO_IRQ)) {
+	} else {
 		result = MTK_NFC_PULL_INVALID;
 		pr_debug("%s, invalid ioctl.\n", __func__);
 		return result;

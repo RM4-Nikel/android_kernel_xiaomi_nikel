@@ -1,11 +1,12 @@
 # LineageOS 16 Nikel kernel port
 
 Active port branch: `lineage-16.0-test`; preserved working release: `cm-13.0`.
-This branch starts from the working Nikel 3.18.22 kernel. No Binder backport or
-Pie boot validation has been completed yet. Keep board drivers and calibration;
-compare SHIFT/Halium changes individually, without importing their device tree.
-The current Binder only registers /dev/binder; multi-context hwbinder support
-is a prerequisite for the selected HIDL path.
+The working Nikel 3.18.22 board baseline now includes a multi-context Binder
+backport with scatter/gather support, built with GCC 4.9. nikel_defconfig enables
+binder, hwbinder and vndbinder; ARM64/ARM32 protocol-8 compile checks pass.
+The candidate has not been booted or installed on the phone. Modern SID ioctl
+extensions are not yet included; Pie fallback and hardware require testing.
+See [Binder port and build notes](Documentation/nikel-binder-los16.md).
 
 ---
 

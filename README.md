@@ -4,7 +4,7 @@ Linux 3.18 kernel for MediaTek MT6797 and LineageOS 13.0.
 
 ## Android build
 
-Checkout this repository at `kernel/xiaomi/nikel` on `cm-13.0-test` for testing.
+Checkout this repository at `kernel/xiaomi/nikel` on `cm-13.0`.
 The Nikel device tree selects `nikel_defconfig` and `Image.gz-dtb`, using the
 AArch64 GCC 4.9 prebuilt. Building the Android product builds the kernel.
 
@@ -26,5 +26,5 @@ in microseconds. The driver generates the carrier on GPIO135/PWM0.
 Run `gcc tools/nikel/tests/irtx-pattern.c -o /tmp/irtx-pattern-test` and
 `/tmp/irtx-pattern-test` to check encoding and input validation.
 
-Active development is on `cm-13.0-test`; `cm13-test` preserves older reports.
+The current working branch is `cm-13.0`; previous test branches are retained.
 See [COPYING](COPYING) for licensing and individual source notices for attribution.

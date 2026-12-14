@@ -1892,3 +1892,29 @@
 /* Button Backlight leds RN4x End */
 
 #include "nikel/cust.dtsi"
+
+/* Nikel uses the Xiaomi 68 kOhm pack NTC and a 100 kOhm pull-up. */
+&bat_metter {
+	rbat_pull_up_r = <100000>;
+	rbat_pull_up_volt = <2800>;
+	batt_temperature_table_num = <17>;
+	batt_temperature_table = <
+		(-20) 667700
+		(-15) 502600
+		(-10) 381700
+		(-5) 292300
+		0 225400
+		5 175100
+		10 136900
+		15 107800
+		20 85350
+		25 68000
+		30 54500
+		35 43930
+		40 35610
+		45 29020
+		50 23770
+		55 19580
+		60 16200
+	>;
+};

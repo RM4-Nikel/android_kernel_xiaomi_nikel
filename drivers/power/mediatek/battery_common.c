@@ -297,6 +297,7 @@ static enum power_supply_property wireless_props[] = {
 #if defined(CONFIG_ARCH_MT6797) && defined(CONFIG_MTK_BQ24296_SUPPORT)
 #define NIKEL_POWER_TELEMETRY
 extern int nikel_input_limit_ua(void);
+extern int nikel_remaining_uah(void);
 static int nikel_limit_ua = -ENODATA;
 #endif
 
@@ -320,6 +321,9 @@ static enum power_supply_property battery_props[] = {
 	POWER_SUPPLY_PROP_PRESENT,
 	POWER_SUPPLY_PROP_TECHNOLOGY,
 	POWER_SUPPLY_PROP_CAPACITY,
+#ifdef NIKEL_POWER_TELEMETRY
+	POWER_SUPPLY_PROP_CHARGE_COUNTER,
+#endif
 	/* Add for Battery Service */
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_TEMP,
@@ -612,6 +616,11 @@ static int battery_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_TECHNOLOGY:
 		val->intval = data->BAT_TECHNOLOGY;
 		break;
+#ifdef NIKEL_POWER_TELEMETRY
+	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
+		val->intval = nikel_remaining_uah();
+		return val->intval < 0 ? -ENODATA : 0;
+#endif
 	case POWER_SUPPLY_PROP_CAPACITY:
 		val->intval = data->BAT_CAPACITY;
 		break;

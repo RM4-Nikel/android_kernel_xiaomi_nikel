@@ -53,6 +53,25 @@ static DEFINE_MUTEX(cw_lock);
 static unsigned long cw_next_log;
 static int cw_last_state = -100;	/* last reason logged, to avoid repeats */
 
+/* Nominal estimate from Nikel's 4100 mAh power profile, not learned Qmax.
+ * SOC has eight fractional bits. Clamp saturated readings to 100 percent.
+ */
+static int cw_remaining_uah = -ENODATA;
+
+int nikel_remaining_uah(void)
+{
+	return READ_ONCE(cw_remaining_uah);
+}
+
+static int cw_estimate_uah(int percent, int fraction)
+{
+	if (percent < 0 || percent > 100 || fraction < 0 || fraction > 255)
+		return -ENODATA;
+	if (percent == 100)
+		return 4100000;
+	return ((percent * 256 + fraction) * 41000 + 128) / 256;
+}
+
 static int cw_read(u8 reg)
 {
 	return i2c_smbus_read_byte_data(cw_client, reg);
@@ -71,10 +90,9 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 {
 	int mode, config, s, s_frac, vh, vl, ret = -ENODEV;
 
-	if (!cw_client)
-		return -ENODEV;
-
 	mutex_lock(&cw_lock);
+	if (!cw_client)
+		goto out;
 
 	mode = cw_read(CW_REG_MODE);
 	if (mode < 0) {
@@ -100,6 +118,11 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 		goto out;
 	}
 
+	s_frac = cw_read(CW_REG_SOC + 1);
+	/* Ignore a torn percentage if the integer changed between reads. */
+	if (cw_read(CW_REG_SOC) != s)
+		s_frac = -1;
+	WRITE_ONCE(cw_remaining_uah, cw_estimate_uah(s, s_frac));
 	*soc = s;
 	ret = 0;
 	if (cw_last_state != 0) {
@@ -108,7 +131,6 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 	}
 
 	if (time_after_eq(jiffies, cw_next_log)) {
-		s_frac = cw_read(CW_REG_SOC + 1);
 		vh = cw_read(CW_REG_VCELL);
 		vl = cw_read(CW_REG_VCELL + 1);
 		pr_info(CW_NAME ": soc cw=%d.%02d%% (mtk=%d%%) vcell=%d mV\n",
@@ -117,6 +139,8 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 		cw_next_log = jiffies + CW_LOG_INTERVAL;
 	}
 out:
+	if (ret)
+		WRITE_ONCE(cw_remaining_uah, -ENODATA);
 	mutex_unlock(&cw_lock);
 	return ret;
 }
@@ -165,6 +189,7 @@ static int cw_remove(struct i2c_client *client)
 {
 	mutex_lock(&cw_lock);
 	cw_client = NULL;
+	WRITE_ONCE(cw_remaining_uah, -ENODATA);
 	mutex_unlock(&cw_lock);
 	return 0;
 }

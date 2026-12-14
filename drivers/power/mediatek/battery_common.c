@@ -296,6 +296,10 @@ static enum power_supply_property wireless_props[] = {
 
 #if defined(CONFIG_ARCH_MT6797) && defined(CONFIG_MTK_BQ24296_SUPPORT)
 #define NIKEL_POWER_TELEMETRY
+#include "nikel_cw_display.h"
+extern int nikel_cw_display_sample(void);
+static int nikel_display_level = -ENODATA;
+static DEFINE_SPINLOCK(nikel_display_lock);
 extern int nikel_input_limit_ua(void);
 extern int nikel_remaining_uah(void);
 static int nikel_limit_ua = -ENODATA;
@@ -623,6 +627,15 @@ static int battery_get_property(struct power_supply *psy,
 #endif
 	case POWER_SUPPLY_PROP_CAPACITY:
 		val->intval = data->BAT_CAPACITY;
+#ifdef NIKEL_POWER_TELEMETRY
+		/* An asynchronous MTK shutdown indication always takes priority. */
+		if (val->intval > 5 && data->BAT_PRESENT) {
+			int level = READ_ONCE(nikel_display_level);
+
+			if (level >= 0)
+				val->intval = level;
+		}
+#endif
 		break;
 	/* power_supply uses microvolts, while the MTK ABI uses mV. */
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
@@ -1891,6 +1904,36 @@ static void mt_battery_Sync_UI_Percentage_to_Real(void)
 	}
 }
 
+#ifdef NIKEL_POWER_TELEMETRY
+/* Run after all MTK decisions. Only the read-only CAPACITY property consumes
+ * the result. IRQ-driven cable updates and the battery worker can overlap.
+ */
+static void nikel_update_display(const struct battery_data *bat)
+{
+	static struct nikel_cw_display state;
+	struct timespec now;
+	unsigned long flags;
+	int raw, level;
+	bool full, powered;
+
+	spin_lock_irqsave(&nikel_display_lock, flags);
+	get_monotonic_boottime(&now);
+	raw = nikel_cw_display_sample();
+	full = bat->BAT_STATUS == POWER_SUPPLY_STATUS_FULL;
+	powered = full || bat->BAT_STATUS == POWER_SUPPLY_STATUS_CHARGING;
+	if (!bat->BAT_PRESENT || !g_battery_soc_ready ||
+	    bat->BAT_batt_vol <= batt_cust_data.v_0percent_tracking ||
+	    bat->BAT_STATUS == POWER_SUPPLY_STATUS_CMD_DISCHARGING ||
+	    BMT_status.bat_charging_state == CHR_ERROR)
+		raw = -ENODATA;
+
+	level = nikel_cw_step(&state, now.tv_sec, raw, bat->BAT_CAPACITY,
+			      powered, full);
+	WRITE_ONCE(nikel_display_level, state.valid ? level : -ENODATA);
+	spin_unlock_irqrestore(&nikel_display_lock, flags);
+}
+#endif
+
 static void battery_update(struct battery_data *bat_data)
 {
 	struct power_supply *bat_psy = &bat_data->psy;
@@ -1990,6 +2033,9 @@ static void battery_update(struct battery_data *bat_data)
 	}
 #endif
 
+#ifdef NIKEL_POWER_TELEMETRY
+	nikel_update_display(bat_data);
+#endif
 	power_supply_changed(bat_psy);
 }
 

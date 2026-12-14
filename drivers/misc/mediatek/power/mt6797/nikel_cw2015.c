@@ -57,6 +57,13 @@ static int cw_last_state = -100;	/* last reason logged, to avoid repeats */
  * SOC has eight fractional bits. Clamp saturated readings to 100 percent.
  */
 static int cw_remaining_uah = -ENODATA;
+/* The display code reads only validated samples, without additional I2C. */
+static int cw_display_sample = -ENODATA;
+
+int nikel_cw_display_sample(void)
+{
+	return READ_ONCE(cw_display_sample);
+}
 
 int nikel_remaining_uah(void)
 {
@@ -141,6 +148,7 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 	if (cw_read(CW_REG_SOC) != s)
 		s_frac = -1;
 	WRITE_ONCE(cw_remaining_uah, cw_estimate_uah(s, s_frac));
+	WRITE_ONCE(cw_display_sample, s_frac < 0 ? -ENODATA : s);
 	*soc = s;
 	ret = 0;
 	if (cw_last_state != 0) {
@@ -158,8 +166,10 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 		cw_next_log = jiffies + CW_LOG_INTERVAL;
 	}
 out:
-	if (ret)
+	if (ret) {
 		WRITE_ONCE(cw_remaining_uah, -ENODATA);
+		WRITE_ONCE(cw_display_sample, -ENODATA);
+	}
 	mutex_unlock(&cw_lock);
 	return ret;
 }
@@ -231,6 +241,7 @@ static int cw_remove(struct i2c_client *client)
 	}
 	mutex_lock(&cw_lock);
 	cw_client = NULL;
+	WRITE_ONCE(cw_display_sample, -ENODATA);
 	WRITE_ONCE(cw_remaining_uah, -ENODATA);
 	mutex_unlock(&cw_lock);
 	return 0;

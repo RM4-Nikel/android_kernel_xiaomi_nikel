@@ -2287,13 +2287,11 @@ void mt_battery_GetBatteryData(void)
 {
 	unsigned int bat_vol, charger_vol, Vsense, ZCV;
 	signed int ICharging, temperature, temperatureR, temperatureV, SOC;
-	static signed int bat_sum = 0, icharging_sum = 0;//, temperature_sum;
+	static signed int bat_sum = 0, icharging_sum = 0;
 	static signed int batteryVoltageBuffer[BATTERY_AVERAGE_SIZE];
 	static signed int batteryCurrentBuffer[BATTERY_AVERAGE_SIZE];
-	#if defined(USER_BUILD_KERNEL)
 	static signed int batteryTempBuffer[BATTERY_AVERAGE_SIZE];
 	static signed int temperature_sum = 0;
-	#endif
 	static unsigned char batteryIndex = 0;
 	static signed int previous_SOC = -1;
 
@@ -2346,8 +2344,8 @@ void mt_battery_GetBatteryData(void)
 		    mt_battery_average_method(BATTERY_AVG_VOLT, &batteryVoltageBuffer[0], bat_vol,
 					      &bat_sum, batteryIndex);
 	}
-	#if defined(USER_BUILD_KERNEL)
 
+	/* Use the measured temperature on userdebug builds as well. */
 	if (battery_cmd_thermal_test_mode == 1) {
 		battery_log(BAT_LOG_CRTI, "test mode , battery temperature is fixed.\n");
 	} else {
@@ -2355,9 +2353,6 @@ void mt_battery_GetBatteryData(void)
 		    mt_battery_average_method(BATTERY_AVG_TEMP, &batteryTempBuffer[0], temperature,
 					      &temperature_sum, batteryIndex);
 	}
- #else
- 			BMT_status.temperature = 30;
- #endif
 
 	BMT_status.Vsense = Vsense;
 	BMT_status.charger_vol = charger_vol;

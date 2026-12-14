@@ -294,12 +294,24 @@ static enum power_supply_property wireless_props[] = {
 	POWER_SUPPLY_PROP_ONLINE,
 };
 
+#if defined(CONFIG_ARCH_MT6797) && defined(CONFIG_MTK_BQ24296_SUPPORT)
+#define NIKEL_POWER_TELEMETRY
+extern int nikel_input_limit_ua(void);
+static int nikel_limit_ua = -ENODATA;
+#endif
+
 static enum power_supply_property ac_props[] = {
 	POWER_SUPPLY_PROP_ONLINE,
+#ifdef NIKEL_POWER_TELEMETRY
+	POWER_SUPPLY_PROP_CURRENT_MAX,
+#endif
 };
 
 static enum power_supply_property usb_props[] = {
 	POWER_SUPPLY_PROP_ONLINE,
+#ifdef NIKEL_POWER_TELEMETRY
+	POWER_SUPPLY_PROP_CURRENT_MAX,
+#endif
 };
 
 static enum power_supply_property battery_props[] = {
@@ -533,6 +545,13 @@ static int ac_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_ONLINE:
 		val->intval = data->AC_ONLINE;
 		break;
+#ifdef NIKEL_POWER_TELEMETRY
+	case POWER_SUPPLY_PROP_CURRENT_MAX:
+		val->intval = data->AC_ONLINE ? READ_ONCE(nikel_limit_ua) : 0;
+		if (val->intval < 0)
+			return -ENODATA;
+		break;
+#endif
 	default:
 		ret = -EINVAL;
 		break;
@@ -560,6 +579,13 @@ static int usb_get_property(struct power_supply *psy,
 		val->intval = data->USB_ONLINE;
 #endif
 		break;
+#ifdef NIKEL_POWER_TELEMETRY
+	case POWER_SUPPLY_PROP_CURRENT_MAX:
+		val->intval = data->USB_ONLINE ? READ_ONCE(nikel_limit_ua) : 0;
+		if (val->intval < 0)
+			return -ENODATA;
+		break;
+#endif
 	default:
 		ret = -EINVAL;
 		break;
@@ -2765,6 +2791,11 @@ static void mt_battery_update_status(void)
 	{
 		if (skip_battery_update == KAL_FALSE) {
 			battery_log(BAT_LOG_FULL, "mt_battery_update_status.\n");
+#ifdef NIKEL_POWER_TELEMETRY
+			/* Sample in the battery worker, never during sysfs reads. */
+			WRITE_ONCE(nikel_limit_ua, BMT_status.charger_exist ?
+				   nikel_input_limit_ua() : 0);
+#endif
 			usb_update(&usb_main);
 			ac_update(&ac_main);
 			wireless_update(&wireless_main);

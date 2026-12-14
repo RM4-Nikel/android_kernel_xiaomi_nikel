@@ -221,6 +221,22 @@ void bq24296_set_vindpm(kal_uint32 val)
                                     );
 }
 
+/* BQ24296 REG00[2:0] is the input ceiling, not battery current. */
+int nikel_input_limit_ua(void)
+{
+	static const int ua[] = {
+		100000, 150000, 500000, 900000,
+		1000000, 1500000, 2000000, 3000000
+	};
+	kal_uint8 reg;
+
+	if (!chargin_hw_init_done || !bq24296_read_byte(bq24296_CON0, &reg))
+		return -ENODATA;
+	if (reg & (CON0_EN_HIZ_MASK << CON0_EN_HIZ_SHIFT))
+		return 0;
+	return ua[(reg >> CON0_IINLIM_SHIFT) & CON0_IINLIM_MASK];
+}
+
 void bq24296_set_iinlim(kal_uint32 val)
 {
     kal_uint32 ret=0;    

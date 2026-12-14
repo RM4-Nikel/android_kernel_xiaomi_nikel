@@ -6,7 +6,7 @@
  * battery itself, so it keeps the battery profile and its running state that
  * stock loaded into it. This driver only READS:
  *   0x00 VERSION, 0x02/0x03 VCELL, 0x04/0x05 SOC, 0x08 CONFIG, 0x0A MODE,
- *   0x10..0x4F battery profile (logged once, as a backup copy).
+ *   0x10..0x4F battery profile (cached at probe for read-only inspection).
  * It never writes a register: no profile download, no wake-up, no reset.
  *
  * nikel_cw2015_get_soc() is called by battery_meter.c (the reported SOC of
@@ -145,21 +145,40 @@ out:
 	return ret;
 }
 
-static void cw_dump_profile(struct i2c_client *client)
+/* Only publish a complete boot snapshot. Reading sysfs never touches I2C. */
+static ssize_t boot_profile_show(struct device *dev,
+				 struct device_attribute *attr, char *buf)
 {
-	u8 info[CW_BATINFO_SIZE];
+	const u8 *info = dev_get_drvdata(dev);
+
+	if (!info)
+		return -ENODATA;
+	return scnprintf(buf, PAGE_SIZE, "%*phN\n", CW_BATINFO_SIZE, info);
+}
+static DEVICE_ATTR_RO(boot_profile);
+
+static void cw_cache_profile(struct i2c_client *client)
+{
+	u8 *info;
 	int i, v;
 
+	info = devm_kzalloc(&client->dev, CW_BATINFO_SIZE, GFP_KERNEL);
+	if (!info)
+		return;
 	for (i = 0; i < CW_BATINFO_SIZE; i++) {
 		v = i2c_smbus_read_byte_data(client, CW_REG_BATINFO + i);
 		if (v < 0) {
-			pr_err(CW_NAME ": profile read failed at 0x%02x (%d)\n", CW_REG_BATINFO + i, v);
+			dev_warn(&client->dev, "profile read failed at 0x%02x (%d)\n",
+				 CW_REG_BATINFO + i, v);
 			return;
 		}
 		info[i] = v;
 	}
-	for (i = 0; i < CW_BATINFO_SIZE; i += 16)
-		pr_info(CW_NAME ": profile[%02d] %16ph\n", i, info + i);
+	i2c_set_clientdata(client, info);
+	if (device_create_file(&client->dev, &dev_attr_boot_profile)) {
+		i2c_set_clientdata(client, NULL);
+		dev_warn(&client->dev, "boot profile unavailable\n");
+	}
 }
 
 static int cw_probe(struct i2c_client *client, const struct i2c_device_id *id)
@@ -176,7 +195,7 @@ static int cw_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	mode = i2c_smbus_read_byte_data(client, CW_REG_MODE);
 	pr_info(CW_NAME ": found at %d-%04x: version 0x%02x, config 0x%02x, mode 0x%02x (read-only driver)\n",
 		i2c_adapter_id(client->adapter), client->addr, version & 0xff, config & 0xff, mode & 0xff);
-	cw_dump_profile(client);
+	cw_cache_profile(client);
 
 	mutex_lock(&cw_lock);
 	cw_client = client;
@@ -187,6 +206,10 @@ static int cw_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 static int cw_remove(struct i2c_client *client)
 {
+	if (i2c_get_clientdata(client)) {
+		device_remove_file(&client->dev, &dev_attr_boot_profile);
+		i2c_set_clientdata(client, NULL);
+	}
 	mutex_lock(&cw_lock);
 	cw_client = NULL;
 	WRITE_ONCE(cw_remaining_uah, -ENODATA);

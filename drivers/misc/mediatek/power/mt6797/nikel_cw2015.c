@@ -86,9 +86,27 @@ static void cw_state(int state, const char *why, int val)
 	}
 }
 
+/* Diagnostic only. Match Xiaomi's three coherent samples and 312/1024
+ * mV scale. Never feed this value into charging or SOC decisions.
+ */
+static int cw_log_voltage_mv(void)
+{
+	int v[3], i, sample;
+
+	for (i = 0; i < 3; i++) {
+		sample = i2c_smbus_read_word_swapped(cw_client, CW_REG_VCELL);
+		if (sample < 0 || sample > 0x3fff)
+			return -1;
+		v[i] = sample;
+	}
+	if (v[0] > v[1])
+		swap(v[0], v[1]);
+	return clamp(v[2], v[0], v[1]) * 312 / 1024;
+}
+
 int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 {
-	int mode, config, s, s_frac, vh, vl, ret = -ENODEV;
+	int mode, config, s, s_frac, ret = -ENODEV;
 
 	mutex_lock(&cw_lock);
 	if (!cw_client)
@@ -131,11 +149,12 @@ int nikel_cw2015_get_soc(int *soc, int mtk_soc)
 	}
 
 	if (time_after_eq(jiffies, cw_next_log)) {
-		vh = cw_read(CW_REG_VCELL);
-		vl = cw_read(CW_REG_VCELL + 1);
-		pr_info(CW_NAME ": soc cw=%d.%02d%% (mtk=%d%%) vcell=%d mV\n",
-			s, s_frac < 0 ? 0 : (s_frac * 100) >> 8, mtk_soc,
-			(vh < 0 || vl < 0) ? -1 : ((((vh & 0x3f) << 8) | vl) * 305) / 1000);
+		if (s_frac < 0)
+			pr_info(CW_NAME ": soc cw=%d%% (fraction unavailable) (mtk=%d%%) vcell=%d mV\n",
+				s, mtk_soc, cw_log_voltage_mv());
+		else
+			pr_info(CW_NAME ": soc cw=%d.%02d%% (mtk=%d%%) vcell=%d mV\n",
+				s, (s_frac * 100) >> 8, mtk_soc, cw_log_voltage_mv());
 		cw_next_log = jiffies + CW_LOG_INTERVAL;
 	}
 out:

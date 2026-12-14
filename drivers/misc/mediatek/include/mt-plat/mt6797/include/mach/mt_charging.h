@@ -51,11 +51,8 @@
 
 
 /* Precise Tunning */
-#if defined(USER_BUILD_KERNEL)
+/* Seed current, voltage and temperature windows on the first sample. */
 #define BATTERY_AVERAGE_DATA_NUMBER	3
-#else
-#define BATTERY_AVERAGE_DATA_NUMBER	2
-#endif
 #define BATTERY_AVERAGE_SIZE	30
 
 /* charger error check */

@@ -4,8 +4,11 @@ Active port branch: `lineage-16.0-test`; preserved working release: `cm-13.0`.
 The working Nikel 3.18.22 board baseline now includes a multi-context Binder
 backport with scatter/gather support, built with GCC 4.9. nikel_defconfig enables
 binder, hwbinder and vndbinder; ARM64/ARM32 protocol-8 compile checks pass.
-The candidate has not been booted or installed on the phone. Modern SID ioctl
-extensions are not yet included; Pie fallback and hardware require testing.
+Nikel booted Android 9 with the r18p0 UK 10.6 Mali driver and GED commands
+100, 101, 102 and 105. Pair it with the SHIFT6m r20p0 userspace and HWC2
+from the [device build procedure](https://github.com/RM4-Nikel/android_device_xiaomi_nikel/blob/lineage-16.0-test/tools/mali-r20p0/README.md).
+The device tree handles the unsupported optional video merge hint.
+See the [camera and decoder tests](https://github.com/RM4-Nikel/android_device_xiaomi_nikel/blob/lineage-16.0-test/docs/los16-hwc2-media-20261216.md).
 See [Binder port and build notes](Documentation/nikel-binder-los16.md).
 
 ---

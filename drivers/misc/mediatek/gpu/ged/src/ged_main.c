@@ -90,12 +90,18 @@ static ssize_t ged_write(struct file *filp, const char __user *buf, size_t count
 	return 0;
 }
 
+#include "ged_metadata.h"
+
 static long ged_dispatch(GED_BRIDGE_PACKAGE *psBridgePackageKM)
 {
 	int ret = -EFAULT;
 	void *pvInt, *pvOut;
 	typedef int (ged_bridge_func_type)(void*, void*);
 	ged_bridge_func_type* pFunc = NULL;
+	unsigned int cmd = GED_GET_BRIDGE_ID(psBridgePackageKM->ui32FunctionID);
+
+	if (cmd == 100 || cmd == 101 || cmd == 102 || cmd == 105)
+		return ge_dispatch(psBridgePackageKM, cmd);
 
 	if ((psBridgePackageKM->i32InBufferSize >=0) && (psBridgePackageKM->i32OutBufferSize >=0) &&
 			(psBridgePackageKM->i32InBufferSize + psBridgePackageKM->i32OutBufferSize < GED_IOCTL_PARAM_BUF_SIZE))

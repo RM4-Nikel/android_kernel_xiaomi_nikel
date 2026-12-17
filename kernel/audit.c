@@ -330,7 +330,7 @@ static int audit_do_config_change(char *function_name, u32 *to_change, u32 new)
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 
-static bool nikel_audit_trace;
+static bool nikel_audit_trace = IS_ENABLED(CONFIG_NIKEL_BOOT_AUDIT);
 
 static int __init nikel_audit_setup(char *value)
 {
@@ -1232,6 +1232,10 @@ static int __init audit_init(void)
 	pr_info("initializing netlink subsys (%s)\n",
 		audit_default ? "enabled" : "disabled");
 	register_pernet_subsys(&audit_net_ops);
+#ifdef CONFIG_PROC_FS
+	if (nikel_audit_trace && audit_backlog_limit < 1024)
+		audit_backlog_limit = 1024;
+#endif
 
 	skb_queue_head_init(&audit_skb_queue);
 	skb_queue_head_init(&audit_skb_hold_queue);

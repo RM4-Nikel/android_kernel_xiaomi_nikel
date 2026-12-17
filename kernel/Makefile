@@ -68,6 +68,10 @@ obj-$(CONFIG_RESOURCE_COUNTERS) += res_counter.o
 obj-$(CONFIG_SMP) += stop_machine.o
 obj-$(CONFIG_KPROBES_SANITY_TEST) += test_kprobes.o
 obj-$(CONFIG_AUDIT) += audit.o auditfilter.o
+# Opt in per diagnostic build on LK versions that drop extra boot arguments.
+ifeq ($(NIKEL_BOOT_AUDIT),1)
+CFLAGS_audit.o += -DCONFIG_NIKEL_BOOT_AUDIT=1
+endif
 obj-$(CONFIG_AUDITSYSCALL) += auditsc.o
 obj-$(CONFIG_AUDIT_WATCH) += audit_watch.o
 obj-$(CONFIG_AUDIT_TREE) += audit_tree.o

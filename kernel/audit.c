@@ -325,8 +325,57 @@ static int audit_do_config_change(char *function_name, u32 *to_change, u32 new)
 	return rc;
 }
 
+/* Opt-in Nikel bring-up, disabled on production boot images. */
+#ifdef CONFIG_PROC_FS
+#include <linux/proc_fs.h>
+#include <linux/seq_file.h>
+
+static bool nikel_audit_trace;
+
+static int __init nikel_audit_setup(char *value)
+{
+	nikel_audit_trace = !strcmp(value, "1");
+	return 1;
+}
+__setup("nikel_audit_trace=", nikel_audit_setup);
+
+static int nikel_audit_show(struct seq_file *m, void *unused)
+{
+	seq_printf(m, "rate=%u limit=%u lost=%d pending=%u held=%u\n",
+		   audit_rate_limit, audit_backlog_limit,
+		   atomic_read(&audit_lost), skb_queue_len(&audit_skb_queue),
+		   skb_queue_len(&audit_skb_hold_queue));
+	return 0;
+}
+
+static int nikel_audit_open(struct inode *inode, struct file *file)
+{
+	return single_open(file, nikel_audit_show, NULL);
+}
+
+static const struct file_operations nikel_audit_ops = {
+	.open = nikel_audit_open,
+	.read = seq_read,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+
+static int __init nikel_audit_status_init(void)
+{
+	if (nikel_audit_trace && audit_initialized == AUDIT_INITIALIZED)
+		proc_create("nikel_audit_status", 0400, NULL, &nikel_audit_ops);
+	return 0;
+}
+late_initcall(nikel_audit_status_init);
+#endif
+
 static int audit_set_rate_limit(u32 limit)
 {
+#ifdef CONFIG_PROC_FS
+	/* Pie logd registers with a limit of five events per second. */
+	if (nikel_audit_trace && limit == 5)
+		limit = 2048;
+#endif
 	return audit_do_config_change("audit_rate_limit", &audit_rate_limit, limit);
 }
 

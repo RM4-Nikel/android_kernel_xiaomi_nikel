@@ -887,12 +887,51 @@ void ged_dvfs_cal_gpu_utilization_force()
 	spin_unlock_irqrestore(&g_sSpinLock, ui32IRQFlags);
 }
 
+#ifdef GED_DVFS_ENABLE
+static bool ged_limits_ready;
+
+/* MT6797 can finish GPU regulator setup after GED registers its hooks.
+ * Retry under gsDVFSLock and preserve limits already supplied by clients.
+ */
+static bool ged_init_freq_limits(void)
+{
+	unsigned int count = mt_gpufreq_get_dvfs_table_num();
+	unsigned int bottom, boost, ceiling;
+
+	if (!count)
+		return false;
+
+	bottom = mt_gpufreq_get_freq_by_idx(min(g_bottom_freq_id, count - 1));
+	if ((int)bottom <= 0)
+		return false;
+	boost = mt_gpufreq_get_freq_by_idx(min(g_cust_boost_freq_id, count - 1));
+	ceiling = mt_gpufreq_get_freq_by_idx(g_cust_upbound_freq_id);
+	if ((int)boost <= 0 || (int)ceiling <= 0)
+		return false;
+
+	g_bottom_freq_id = min(g_bottom_freq_id, count - 1);
+	g_cust_boost_freq_id = min(g_cust_boost_freq_id, count - 1);
+	gpu_bottom_freq = bottom;
+	gpu_cust_boost_freq = boost;
+	gpu_cust_upbound_freq = ceiling;
+	return true;
+}
+#endif
+
 void ged_dvfs_run(unsigned long t, long phase, unsigned long ul3DFenceDoneTime)
 {
 	bool bError;	
 	unsigned long ui32IRQFlags;
 	//ged_profile_dvfs_record_SW_vsync(t, phase, ul3DFenceDoneTime);
 	mutex_lock(&gsDVFSLock);
+
+#ifdef GED_DVFS_ENABLE
+	if (unlikely(!ged_limits_ready)) {
+		ged_limits_ready = ged_init_freq_limits();
+		if (!ged_limits_ready)
+			goto EXIT_ged_dvfs_run;
+	}
+#endif
 
 	//gpu_pre_loading = gpu_loading;
 
@@ -1167,14 +1206,11 @@ GED_ERROR ged_dvfs_system_init()
 	g_dvfs_skip_round = 0;
 
 #ifdef GED_DVFS_ENABLE	
-	g_bottom_freq_id = mt_gpufreq_get_dvfs_table_num() - 1; 
-	gpu_bottom_freq = mt_gpufreq_get_freq_by_idx(g_bottom_freq_id);
-
-	g_cust_boost_freq_id = mt_gpufreq_get_dvfs_table_num() - 1;
-	gpu_cust_boost_freq = mt_gpufreq_get_freq_by_idx(g_cust_boost_freq_id);
-
+	/* Keep floors unrestricted until the OPP table is populated. */
+	g_bottom_freq_id = UINT_MAX;
+	g_cust_boost_freq_id = UINT_MAX;
 	g_cust_upbound_freq_id = 0;
-	gpu_cust_upbound_freq = mt_gpufreq_get_freq_by_idx(g_cust_upbound_freq_id);
+	ged_limits_ready = ged_init_freq_limits();
 
 #ifdef ENABLE_TIMER_BACKUP
 	g_gpu_timer_based_emu=0;

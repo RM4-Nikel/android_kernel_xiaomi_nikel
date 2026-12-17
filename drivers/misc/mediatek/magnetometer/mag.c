@@ -834,6 +834,7 @@ static int mag_input_init(struct mag_context *cxt)
 
 	input_set_drvdata(dev, cxt);
 
+	dev->nikel_sensor = true;
 	err = input_register_device(dev);
 	if (err < 0) {
 		input_free_device(dev);

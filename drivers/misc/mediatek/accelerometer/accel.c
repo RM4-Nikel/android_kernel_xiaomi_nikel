@@ -596,6 +596,7 @@ static int acc_input_init(struct acc_context *cxt)
 	input_set_abs_params(dev, EVENT_TYPE_ACCEL_Z, ACC_VALUE_MIN, ACC_VALUE_MAX, 0, 0);
 	input_set_drvdata(dev, cxt);
 
+	dev->nikel_sensor = true;
 	err = input_register_device(dev);
 	if (err < 0) {
 		input_free_device(dev);

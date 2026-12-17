@@ -1331,6 +1331,7 @@ static int hwmsen_probe(void)
 	input_set_capability(hwm_obj->idev, EV_REL, EVENT_TYPE_SENSOR);
 	input_set_capability(hwm_obj->idev, EV_REL, EVENT_TYPE_SENSOR_EXT);
 	hwm_obj->idev->name = HWM_INPUTDEV_NAME;
+	hwm_obj->idev->nikel_sensor = true;
 	err = input_register_device(hwm_obj->idev);
 	if (err) {
 		HWM_ERR("unable to register input device!\n");

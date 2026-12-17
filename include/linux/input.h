@@ -176,6 +176,7 @@ struct input_dev {
 
 	unsigned int users;
 	bool going_away;
+	bool nikel_sensor; /* Set only by the built-in MT6797 sensor drivers. */
 
 	struct device dev;
 

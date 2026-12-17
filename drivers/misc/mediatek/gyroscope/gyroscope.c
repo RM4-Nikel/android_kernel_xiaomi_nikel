@@ -610,6 +610,7 @@ static int gyro_input_init(struct gyro_context *cxt)
 	input_set_abs_params(dev, EVENT_TYPE_GYRO_STATUS, GYRO_STATUS_MIN, GYRO_STATUS_MAX, 0, 0);
 	input_set_drvdata(dev, cxt);
 
+	dev->nikel_sensor = true;
 	err = input_register_device(dev);
 	if (err < 0) {
 		input_free_device(dev);

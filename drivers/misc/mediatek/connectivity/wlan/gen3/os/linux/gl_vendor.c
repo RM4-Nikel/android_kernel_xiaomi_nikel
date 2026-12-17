@@ -121,7 +121,12 @@ int mtk_cfg80211_vendor_get_channel_list(struct wiphy *wiphy, struct wireless_de
 
 	DBGLOG(REQ, INFO, "Get channel list for band: %d\n", band);
 
-	prGlueInfo = (P_GLUE_INFO_T) wiphy_priv(wiphy);
+	/* STA and AP wiphys have different private layouts. Both commands
+	 * require a netdev with the same MTK private structure.
+	 */
+	if (!wdev || !wdev->netdev)
+		return -ENODEV;
+	prGlueInfo = ((P_NETDEV_PRIVATE_GLUE_INFO)netdev_priv(wdev->netdev))->prGlueInfo;
 	if (!prGlueInfo)
 		return -EFAULT;
 
@@ -195,7 +200,12 @@ int mtk_cfg80211_vendor_set_country_code(struct wiphy *wiphy, struct wireless_de
 
 	DBGLOG(REQ, INFO, "Set country code: %c%c\n", country[0], country[1]);
 
-	prGlueInfo = (P_GLUE_INFO_T) wiphy_priv(wiphy);
+	/* STA and AP wiphys have different private layouts. Both commands
+	 * require a netdev with the same MTK private structure.
+	 */
+	if (!wdev || !wdev->netdev)
+		return -ENODEV;
+	prGlueInfo = ((P_NETDEV_PRIVATE_GLUE_INFO)netdev_priv(wdev->netdev))->prGlueInfo;
 	if (!prGlueInfo)
 		return -EFAULT;
 

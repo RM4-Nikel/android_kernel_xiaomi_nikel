@@ -1176,6 +1176,12 @@ static void evdev_cleanup(struct evdev *evdev)
 	}
 }
 
+/* EventHub watches /dev/input. Sensor streams belong to the HAL only. */
+static struct class nikel_sensor_class = {
+	.name = "nikel_sensors",
+	.owner = THIS_MODULE,
+};
+
 /*
  * Create new evdev device. Note that input core serializes calls
  * to connect and disconnect.
@@ -1223,7 +1229,7 @@ static int evdev_connect(struct input_handler *handler, struct input_dev *dev,
 	evdev->handle.private = evdev;
 
 	evdev->dev.devt = MKDEV(INPUT_MAJOR, minor);
-	evdev->dev.class = &input_class;
+	evdev->dev.class = dev->nikel_sensor ? &nikel_sensor_class : &input_class;
 	evdev->dev.parent = &dev->dev;
 	evdev->dev.release = evdev_free;
 	device_initialize(&evdev->dev);
@@ -1286,12 +1292,20 @@ static struct input_handler evdev_handler = {
 
 static int __init evdev_init(void)
 {
-	return input_register_handler(&evdev_handler);
+	int error = class_register(&nikel_sensor_class);
+
+	if (error)
+		return error;
+	error = input_register_handler(&evdev_handler);
+	if (error)
+		class_unregister(&nikel_sensor_class);
+	return error;
 }
 
 static void __exit evdev_exit(void)
 {
 	input_unregister_handler(&evdev_handler);
+	class_unregister(&nikel_sensor_class);
 }
 
 module_init(evdev_init);

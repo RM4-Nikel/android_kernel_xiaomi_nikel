@@ -1561,6 +1561,37 @@ static const struct file_operations gf_fops = {
 
 /*-------------------------------------------------------------------------*/
 
+#ifdef CONFIG_FPC_TEE_IRQ
+extern int nikel_fpc_register(void);
+extern void nikel_fpc_unregister(void);
+static struct spi_device *fpc_owner;
+
+/* FPC102X_REG_HWID, no dummy byte, big endian. See the local
+ * fpc1020_common.c chip_data entry for FPC1020_CHIP_1145X.
+ * Do not infer FPC from a failed Goodix transaction or a floating bus.
+ */
+static bool nikel_is_fpc1145(struct spi_device *spi)
+{
+	struct spi_transfer xfer = { .len = 3 };
+	u8 *buf = g_gf_dev->spi_buffer;
+	int i;
+
+	if (spi->master->bus_num != 1 || bufsiz < 8)
+		return false;
+	xfer.tx_buf = buf;
+	xfer.rx_buf = buf + 4;
+	gf_hw_reset(10);
+	for (i = 0; i < 2; i++) {
+		memset(buf, 0, 8);
+		buf[0] = 0xfc;
+		if (spi_sync_transfer(spi, &xfer, 1) ||
+		    buf[5] != 0x94 || buf[6] != 0x00)
+			return false;
+	}
+	return true;
+}
+#endif
+
 static int gf_probe(struct spi_device *spi)
 {
 	struct gf_dev *gf_dev = NULL;
@@ -1626,6 +1657,25 @@ static int gf_probe(struct spi_device *spi)
 	gf_hw_power_enable(1);
 	gf_bypass_flash_gpio_cfg();
 	gf_spi_clk_enable(1);
+
+#ifdef CONFIG_FPC_TEE_IRQ
+	/* Keep SPI1 attached for pinmux and power, but publish only one ABI. */
+	if (nikel_is_fpc1145(spi)) {
+		gf_spi_clk_enable(0);
+		status = nikel_fpc_register();
+		if (status) {
+			gf_hw_power_enable(0);
+			spi->controller_data = NULL;
+			g_gf_dev = NULL;
+			goto err_dispatch;
+		}
+		fpc_owner = spi;
+		dev_info(&spi->dev, "Nikel FPC1145 TEE bridge selected\n");
+		return 0;
+	}
+	/* Re-establish the normal Goodix reset state after the ID read. */
+	gf_hw_reset(10);
+#endif
 
 	/*
 	 * Prime the controller once. SPI_PAD_SEL_REG is only programmed by a
@@ -1776,6 +1826,9 @@ err_class:
 #ifdef SUPPORT_REE_SPI
 err_fw:
 #endif
+#ifdef CONFIG_FPC_TEE_IRQ
+err_dispatch:
+#endif
 	kfree(gf_dev->spi_buffer);
 err_buf:
 	spi_set_drvdata(spi, NULL);
@@ -1792,6 +1845,20 @@ static int gf_remove(struct spi_device *spi)
 	struct gf_dev *gf_dev = spi_get_drvdata(spi);
 
 	FUNC_ENTRY();
+
+#ifdef CONFIG_FPC_TEE_IRQ
+	if (spi == fpc_owner) {
+		nikel_fpc_unregister();
+		gf_hw_power_enable(0);
+		spi_set_drvdata(spi, NULL);
+		spi->controller_data = NULL;
+		fpc_owner = NULL;
+		g_gf_dev = NULL;
+		kfree(gf_dev->spi_buffer);
+		kfree(gf_dev);
+		return 0;
+	}
+#endif
 
 	/* make sure ops on existing fds can abort cleanly */
 	if (gf_dev->irq) {

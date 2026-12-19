@@ -984,14 +984,14 @@ reset_proc:
     err = fts_read_reg(i2c_client, 0x00, &data);
     printk("tpd fts_i2c:err %d,data:%d\n", err, data);
 	
-	if(err < 0 || data != 0)
+	if (err != 2 || data != 0)
 	{
 		printk("I2C transfer error, line: %d\n", __LINE__);
 		if (++reset_count < TPD_MAX_RESET_COUNT)
 		{
 			goto reset_proc;
 		}
-		gpio_free(tpd_rst_gpio_number);
+		fts_i2c_client = NULL;
 		return -1;
 	}
 	
@@ -1153,6 +1153,10 @@ static int tpd_local_init(void)
 
     printk("Focaltech ft53d46 I2C Touchscreen Driver...\n");
     retval = i2c_add_driver(&tpd_i2c_driver);
+    if (!retval && !tpd_load_status) {
+        i2c_del_driver(&tpd_i2c_driver);
+        return -ENODEV;
+    }
     if (retval)
     {
 		TPD_DMESG("Unable to add i2c driver.\n");

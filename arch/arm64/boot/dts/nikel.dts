@@ -728,6 +728,13 @@
 };
 /* NFC end */
 
+&i2c4 {
+	gt_cap_touch@5d {
+		compatible = "mediatek,gt_cap_touch";
+		reg = <0x5d>;
+	};
+};
+
 &touch {
     debounce = <85 0>;
 	tpd-resolution = <1080 1920>;

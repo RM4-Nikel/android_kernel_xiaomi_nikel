@@ -17,6 +17,8 @@ struct nikel_touch {
 	struct i2c_client *client;
 	int irq;
 	bool goodix;
+	u16 t5;
+	u8 msg_size, key_id, first_contact, contacts;
 	u16 xmax, ymax;
 	unsigned int trigger;
 	int (*report)(struct nikel_touch *);
@@ -163,6 +165,119 @@ static int gt_detect(struct nikel_touch *ts)
 	return 0;
 }
 
+/* maXTouch T5 queue, T15 keys and T100 contacts. No config/flash writes. */
+static u32 mxt_crc(const u8 *data, int len)
+{
+	u32 crc = 0;
+	int i;
+
+	for (i = 0; i < len; i += 2) {
+		crc = (crc << 1) ^ data[i];
+		if (i + 1 < len)
+			crc ^= data[i + 1] << 8;
+		if (crc & BIT(24))
+			crc ^= 0x80001b;
+	}
+	return crc & 0xffffff;
+}
+
+static int mxt_report(struct nikel_touch *ts)
+{
+	u8 msg[64];
+	int i, slot, ret;
+
+	/* Bound the queue drain even if CHG is stuck asserted. */
+	for (i = 0; i < 64; i++) {
+		ret = panel_read(ts, ts->t5, msg, ts->msg_size);
+		if (ret)
+			return ret;
+		if (msg[0] == 0xff)
+			break;
+		if (ts->key_id && msg[0] == ts->key_id) {
+			keys(msg[2]);
+			continue;
+		}
+		/* T100 reserves two reports for screen status. */
+		slot = (int)msg[0] - ts->first_contact;
+		if (slot < 0 || slot >= ts->contacts)
+			continue;
+		point(ts, slot, (msg[1] & BIT(7)) && (msg[1] & 0x70) != 0x60,
+		      get_unaligned_le16(msg + 2), get_unaligned_le16(msg + 4));
+	}
+	sync_frame();
+	return 0;
+}
+
+static int mxt_detect(struct nikel_touch *ts)
+{
+	u8 info[7], cfg[26], *table;
+	unsigned int count, i, len, next = 1, t100 = 0, crc;
+	int ret;
+
+	ret = panel_read(ts, 0, info, sizeof(info));
+	if (ret)
+		return ret;
+	count = info[6];
+	if (!count || count > 128)
+		return -ENODEV;
+	len = sizeof(info) + count * 6;
+	table = devm_kmalloc(&ts->client->dev, len + 3, GFP_KERNEL);
+	if (!table)
+		return -ENOMEM;
+	for (i = 0; i < len + 3; i += 32) {
+		ret = panel_read(ts, i, table + i, min(32U, len + 3 - i));
+		if (ret)
+			return ret;
+	}
+	crc = get_unaligned_le16(table + len) | (table[len + 2] << 16);
+	if (!crc || memcmp(info, table, sizeof(info)) || mxt_crc(table, len) != crc)
+		return -EBADMSG;
+	for (i = 0; i < count; i++) {
+		u8 *obj = table + 7 + i * 6;
+		unsigned int addr = get_unaligned_le16(obj + 1);
+		unsigned int size = obj[3] + 1, instances = obj[4] + 1;
+		unsigned int reports = instances * obj[5];
+
+		if (addr < len + 3 || addr + size * instances > 65536 ||
+		    next + reports > 255)
+			return -EINVAL;
+		switch (obj[0]) {
+		case 5:
+			/* T5's final CRC byte is not transmitted in normal mode. */
+			if (size < 7 || size > 65 || ts->t5)
+				return -EINVAL;
+			ts->t5 = addr;
+			ts->msg_size = size - 1;
+			break;
+		case 15:
+			if (reports)
+				ts->key_id = next;
+			break;
+		case 100:
+			if (size < sizeof(cfg) || instances != 1 || reports < 3 ||
+			    reports > MAX_TOUCH + 2 || t100)
+				return -EINVAL;
+			t100 = addr;
+			ts->first_contact = next + 2;
+			ts->contacts = reports - 2;
+			break;
+		}
+		next += reports;
+	}
+	if (!t100 || !ts->t5)
+		return -ENODEV;
+	ret = panel_read(ts, t100, cfg, sizeof(cfg));
+	if (ret)
+		return ret;
+	ts->xmax = get_unaligned_le16(cfg + 13) ?: 1023;
+	ts->ymax = get_unaligned_le16(cfg + 24) ?: 1023;
+	if (cfg[1] & BIT(5))
+		swap(ts->xmax, ts->ymax);
+	ts->trigger = IRQF_TRIGGER_LOW;
+	ts->report = mxt_report;
+	return 0;
+}
+
 static irqreturn_t panel_irq(int irq, void *arg)
 {
 	struct nikel_touch *ts = arg;
@@ -191,7 +306,7 @@ static int panel_probe(struct i2c_client *client, const struct i2c_device_id *id
 	ts->goodix = client->addr == 0x5d;
 	tpd_gpio_enable_regulator_output(1);
 	panel_reset(ts);
-	ret = gt_detect(ts);
+	ret = ts->goodix ? gt_detect(ts) : mxt_detect(ts);
 	if (ret)
 		return ret;
 	ts->irq = irq_of_parse_and_map(tpd->tpd_dev->of_node, 0);
@@ -215,10 +330,12 @@ static int panel_probe(struct i2c_client *client, const struct i2c_device_id *id
 }
 
 static const struct of_device_id panel_of[] = {
+	{ .compatible = "mediatek,atmel_cap_touch" },
 	{ .compatible = "mediatek,gt_cap_touch" },
 	{}
 };
 static const struct i2c_device_id panel_ids[] = {
+	{ "atmel_cap_touch", 0 },
 	{ "gt_cap_touch", 0 },
 	{}
 };

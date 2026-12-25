@@ -35,3 +35,21 @@ This first candidate does not reproduce the stock CABC/PWM mode-selection and
 brightness-dependent init-table mutation; ordinary brightness is DCS 0x51 with
 Nikel backlight enable callback. Full CABC and low-brightness/resume validation
 remain follow-up work; successful boot alone must not claim them tested.
+
+## Phantom 2
+
+The same stock-derived recovery Image (SHA-256
+2175044f9c5a096e88dad71562b698ab12b260d5d24e083d32b2f53186bb1e04)
+contains a separate descriptor at 0xffffffc001202028. Its get_params,
+init, suspend and resume functions are at 0xffffffc0005041d4,
+0xffffffc000504844, 0xffffffc000504900 and 0xffffffc0005045f4.
+The NT35596_FHD_TIANMA_PHANTOM build option registers both exact LK
+names. Only power sequencing, timings, suspend and backlight helpers
+are shared. Do not route phantom_2 to the 498-record Phantom tables.
+
+At Image base 0xffffffc000080000, the 19-record CABC-off table starts
+at file offset 0x1181410. The five suspend records start at 0x1181ec0.
+The alternate CABC table at 0x1181968 is not selected. Resume caps
+the early 0x51 byte at 0x20, then restores the last nonzero brightness
+using the existing Nikel backlight helper. Verify screen wake, brightness
+and suspend on physical Phantom 2 hardware before marking it tested.

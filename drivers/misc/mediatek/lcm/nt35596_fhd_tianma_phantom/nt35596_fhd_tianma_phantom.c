@@ -70,10 +70,14 @@ static void backlight(void *handle, unsigned int level)
  if (value) last_brightness = value;
  util.dsi_set_cmdq_V2(0x51, 1, &value, 1);
 }
-static void init(void)
+static void reset_for_init(void)
 {
  bias_on(); DELAY(20); RESET(1); DELAY(10); RESET(0); DELAY(20);
  RESET(1); DELAY(20); RESET(0); DELAY(50); RESET(1); DELAY(50);
+}
+static void init(void)
+{
+ reset_for_init();
  push(init_cmds, ARRAY_SIZE(init_cmds));
 }
 static void suspend(void)
@@ -81,10 +85,14 @@ static void suspend(void)
  push(suspend_cmds, ARRAY_SIZE(suspend_cmds)); RESET(0); DELAY(10);
  util.set_gpio_lcd_enn_bias(0); DELAY(12); util.set_gpio_lcd_enp_bias(0);
 }
-static void resume(void)
+static void reset_for_resume(void)
 {
  bias_on(); DELAY(15); RESET(1); DELAY(3); RESET(0); DELAY(3);
  RESET(1); DELAY(3); RESET(0); DELAY(3); RESET(1); DELAY(22);
+}
+static void resume(void)
+{
+ reset_for_resume();
  push(resume_cmds, ARRAY_SIZE(resume_cmds));
  backlight(NULL, last_brightness);
 }
@@ -94,4 +102,57 @@ LCM_DRIVER nt35596_fhd_tianma_phantom_lcm_drv = {
  .name = "nt35596_fhd_tianma_phantom", .set_util_funcs = set_util,
  .get_params = get_params, .init = init, .suspend = suspend, .resume = resume,
  .compare_id = compare_id, .set_backlight_cmdq = backlight,
+};
+
+/* Phantom 2 uses a short factory sequence, not the Phantom gamma tables.
+ * Keep CABC off and patch only the brightness byte during wakeup.
+ */
+static const struct panel_cmd phantom2_cmds[] = {
+	{0xff, 1, {0x00}},
+	{0x51, 1, {0x20}},
+	{0x53, 1, {0x2c}},
+	{0x55, 1, {0x00}},
+	{0xff, 1, {0x01}},
+	{0xfb, 1, {0x01}},
+	{0x6d, 1, {0x33}},
+	{0xff, 1, {0x04}},
+	{0xfb, 1, {0x01}},
+	{0x08, 1, {0x06}},
+	{0xff, 1, {0x00}},
+	{0xd3, 1, {0x06}},
+	{0xd4, 1, {0x04}},
+	{0x35, 1, {0x00}},
+	{0x11, 0, {}},
+	{0xfc, 120, {}},
+	{0x29, 0, {}},
+	{0xfc, 20, {}},
+	{0xfd, 0, {}},
+};
+
+static void phantom2_init(void)
+{
+	reset_for_init();
+	push(phantom2_cmds, ARRAY_SIZE(phantom2_cmds));
+}
+
+static void phantom2_resume(void)
+{
+	unsigned char level = min(last_brightness, 0x20U);
+
+	reset_for_resume();
+	push(phantom2_cmds, 1);
+	util.dsi_set_cmdq_V2(0x51, 1, &level, 1);
+	push(phantom2_cmds + 2, ARRAY_SIZE(phantom2_cmds) - 2);
+	backlight(NULL, last_brightness);
+}
+
+LCM_DRIVER nt35596_fhd_tianma_phantom_2_lcm_drv = {
+	.name = "nt35596_fhd_tianma_phantom_2",
+	.set_util_funcs = set_util,
+	.get_params = get_params,
+	.init = phantom2_init,
+	.suspend = suspend,
+	.resume = phantom2_resume,
+	.compare_id = compare_id,
+	.set_backlight_cmdq = backlight,
 };

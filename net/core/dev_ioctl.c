@@ -355,6 +355,7 @@ static int dev_ifsioc(struct net *net, struct ifreq *ifr, unsigned int cmd)
 
 void dev_load(struct net *net, const char *name)
 {
+#ifdef CONFIG_MODULES
 	struct net_device *dev;
 	int no_module;
 
@@ -367,6 +368,7 @@ void dev_load(struct net *net, const char *name)
 		no_module = request_module("netdev-%s", name);
 	if (no_module && capable(CAP_SYS_MODULE))
 		request_module("%s", name);
+#endif
 }
 EXPORT_SYMBOL(dev_load);
 

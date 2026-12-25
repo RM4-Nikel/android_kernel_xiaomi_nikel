@@ -92,13 +92,22 @@ static ssize_t ged_write(struct file *filp, const char __user *buf, size_t count
 
 #include "ged_metadata.h"
 
-static long ged_dispatch(GED_BRIDGE_PACKAGE *psBridgePackageKM)
+static long ged_dispatch(unsigned int ioctl_cmd,
+			 GED_BRIDGE_PACKAGE *psBridgePackageKM)
 {
 	int ret = -EFAULT;
 	void *pvInt, *pvOut;
 	typedef int (ged_bridge_func_type)(void*, void*);
 	ged_bridge_func_type* pFunc = NULL;
 	unsigned int cmd = GED_GET_BRIDGE_ID(psBridgePackageKM->ui32FunctionID);
+
+	/* SELinux filters the outer ioctl type and number. Match the
+	 * operation in the copied package before either dispatch path.
+	 * Payload size can differ between native and compat callers.
+	 */
+	if (_IOC_TYPE(ioctl_cmd) != GED_MAGIC ||
+	    GED_GET_BRIDGE_ID(ioctl_cmd) != cmd)
+		return -EINVAL;
 
 	if (cmd == 100 || cmd == 101 || cmd == 102 || cmd == 105)
 		return ge_dispatch(psBridgePackageKM, cmd);
@@ -193,7 +202,7 @@ static long ged_ioctl(struct file *pFile, unsigned int ioctlCmd, unsigned long a
 		goto unlock_and_return;
 	}
 
-	ret = ged_dispatch(psBridgePackageKM);
+	ret = ged_dispatch(ioctlCmd, psBridgePackageKM);
 
 unlock_and_return:
 	up(&ged_dal_sem);
@@ -239,7 +248,7 @@ static long ged_ioctl_compat(struct file *pFile, unsigned int ioctlCmd, unsigned
 	sBridgePackageKM64.i32InBufferSize = psBridgePackageKM32->i32InBufferSize;
 	sBridgePackageKM64.i32OutBufferSize = psBridgePackageKM32->i32OutBufferSize;
 
-	ret = ged_dispatch(&sBridgePackageKM64);
+	ret = ged_dispatch(ioctlCmd, &sBridgePackageKM64);
 
 unlock_and_return:
 	up(&ged_dal_sem);

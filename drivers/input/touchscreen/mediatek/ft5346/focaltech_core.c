@@ -145,9 +145,6 @@ struct task_struct *thread_tpd = NULL;
 *******************************************************************************/
 struct i2c_client *fts_i2c_client 				= NULL;
 struct input_dev *fts_input_dev				=NULL;
-#ifdef TPD_AUTO_UPGRADE
-static bool is_update = false;
-#endif
 #ifdef CONFIG_FT_AUTO_UPGRADE_SUPPORT
 u8 *tpd_i2c_dma_va = NULL;
 dma_addr_t tpd_i2c_dma_pa = 0;
@@ -930,8 +927,6 @@ static void devinfo_ctp_regchar(char *module, char * vendor, char *version, char
 static struct proc_dir_entry *ctp_status_proc = NULL;
 char tp_version;
 char vendor_id = 0;
-static struct proc_dir_entry *ctp_lockdown_status_proc = NULL;
-char tp_lockdown_info[128];
 
 static int ctp_proc_read_show(struct seq_file *m, void *data)
 {
@@ -959,28 +954,7 @@ static const struct file_operations g_ctp_proc = {
 	.read = seq_read,
 };
 
-static int ctp_lockdown_proc_show(struct seq_file *file, void*data)
-{
-	char temp[40] = {0};
-
-	sprintf(temp, "%s\n", tp_lockdown_info);
-	seq_printf(file, "%s\n", temp);
-
-	return 0;
-}
-
-static int ctp_lockdown_proc_open (struct inode*inode, struct file*file)
-{
-	return single_open(file, ctp_lockdown_proc_show, inode->i_private);
-}
-
-static const struct file_operations ctp_lockdown_proc_fops = {
-	.open = ctp_lockdown_proc_open,
-	.read = seq_read,
-};
-
 extern void tpd_gpio_enable_regulator_output(int en);
-extern unsigned char ft5x46_ctpm_LockDownInfo_get_from_boot(struct i2c_client *client, char *pProjectCode);
 static int tpd_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	u8 report_rate = 0;
@@ -1041,12 +1015,10 @@ reset_proc:
 	fts_create_sysfs(fts_i2c_client);
 	fts_get_upgrade_array();
 	fts_create_apk_debug_channel(fts_i2c_client);
-	printk("tpd, enter CONFIG_AUTO_UPGRADE_SUPPORT\n");
-	
-	is_update = true;
-	fts_ctpm_auto_upgrade(fts_i2c_client);
-	is_update = false;
-	
+
+	/* Stay in application mode. Neither firmware updates nor factory
+	 * lockdown reads belong in probe on mixed Nikel panel revisions.
+	 */
 	report_rate = 0x8;
 	if ((fts_write_reg(i2c_client, 0x88, report_rate)) < 0) {
 		if ((fts_write_reg(i2c_client, 0x88, report_rate)) < 0)
@@ -1063,9 +1035,6 @@ reset_proc:
 
 	TPD_DMESG("Touch Panel Device Probe %s\n", (retval < TPD_OK) ? "FAIL" : "PASS");
 
-	ft5x46_ctpm_LockDownInfo_get_from_boot(i2c_client, tp_lockdown_info);
-	printk("tpd_probe, ft5x46_ctpm_LockDownInfo_get_from_boot, tp_lockdown_info=%s\n", tp_lockdown_info);
-
 	fts_read_reg(i2c_client, 0xa6, &tp_version);
 	fts_read_reg(i2c_client, 0xa8, &vendor_id);
 	
@@ -1074,11 +1043,6 @@ reset_proc:
 	ctp_status_proc = proc_create_data("tp_info", 0644, NULL, &g_ctp_proc, NULL);
 	if (ctp_status_proc == NULL) {
 		printk("tpd, create_proc_entry ctp_status_proc failed\n");
-	}
-
-	ctp_lockdown_status_proc = proc_create_data("tp_lockdown_info", 0644, NULL, &ctp_lockdown_proc_fops, NULL);
-	if (ctp_lockdown_status_proc == NULL) {
-	    printk("tpd, create_proc_entry ctp_lockdown_status_proc failed\n");
 	}
 
 	Version = (char *)kmalloc(10, GFP_KERNEL);

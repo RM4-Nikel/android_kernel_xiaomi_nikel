@@ -41,7 +41,8 @@ struct fpc_irq_data {
 	int reset_gpio;
 	bool fired;
 	spinlock_t lock;
-	wait_queue_head_t wq;
+	struct mutex state_lock;
+	bool clock_on, wake_on;
 	struct clk *spi_clk;
 };
 
@@ -54,7 +55,7 @@ static irqreturn_t fpc_irq_handler(int irq, void *data)
 	d->fired = true;
 	spin_unlock_irqrestore(&d->lock, flags);
 
-	wake_up_interruptible(&d->wq);
+	sysfs_notify(&d->dev->kobj, NULL, "irq");
 	return IRQ_HANDLED;
 }
 
@@ -113,22 +114,24 @@ static ssize_t clk_enable_store(struct device *dev,
 				const char *buf, size_t count)
 {
 	struct fpc_irq_data *d = dev_get_drvdata(dev);
-	int ret;
+	bool enable = sysfs_streq(buf, "enable") || sysfs_streq(buf, "1");
+	int ret = 0;
 
 	if (!d->spi_clk)
 		return -ENODEV;
-
-	if (sysfs_streq(buf, "1") || sysfs_streq(buf, "enable")) {
-		ret = clk_prepare_enable(d->spi_clk);
-		if (ret)
-			return ret;
-	} else if (sysfs_streq(buf, "0") || sysfs_streq(buf, "disable")) {
-		clk_disable_unprepare(d->spi_clk);
-	} else {
+	if (!enable && !sysfs_streq(buf, "disable") && !sysfs_streq(buf, "0"))
 		return -EINVAL;
+	mutex_lock(&d->state_lock);
+	if (enable != d->clock_on) {
+		if (enable)
+			ret = clk_prepare_enable(d->spi_clk);
+		else
+			clk_disable_unprepare(d->spi_clk);
+		if (!ret)
+			d->clock_on = enable;
 	}
-
-	return count;
+	mutex_unlock(&d->state_lock);
+	return ret ? ret : (ssize_t)count;
 }
 static DEVICE_ATTR_WO(clk_enable);
 
@@ -137,15 +140,22 @@ static ssize_t wakeup_enable_store(struct device *dev,
 				   const char *buf, size_t count)
 {
 	struct fpc_irq_data *d = dev_get_drvdata(dev);
+	bool enable = sysfs_streq(buf, "enable") || sysfs_streq(buf, "1");
+	int ret = 0;
 
-	if (sysfs_streq(buf, "enable"))
-		enable_irq_wake(d->irq);
-	else if (sysfs_streq(buf, "disable"))
-		disable_irq_wake(d->irq);
-	else
+	if (!enable && !sysfs_streq(buf, "disable") && !sysfs_streq(buf, "0"))
 		return -EINVAL;
-
-	return count;
+	mutex_lock(&d->state_lock);
+	if (enable != d->wake_on) {
+		if (enable)
+			ret = enable_irq_wake(d->irq);
+		else
+			ret = disable_irq_wake(d->irq);
+		if (!ret)
+			d->wake_on = enable;
+	}
+	mutex_unlock(&d->state_lock);
+	return ret ? ret : (ssize_t)count;
 }
 static DEVICE_ATTR_WO(wakeup_enable);
 
@@ -160,7 +170,7 @@ static ssize_t do_wakeup_store(struct device *dev,
 	d->fired = true;
 	spin_unlock_irqrestore(&d->lock, flags);
 
-	wake_up_interruptible(&d->wq);
+	sysfs_notify(&d->dev->kobj, NULL, "irq");
 	return count;
 }
 static DEVICE_ATTR_WO(do_wakeup);
@@ -191,7 +201,7 @@ static int fpc_irq_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	spin_lock_init(&d->lock);
-	init_waitqueue_head(&d->wq);
+	mutex_init(&d->state_lock);
 	d->dev = &pdev->dev;
 	d->reset_gpio = -1;
 	platform_set_drvdata(pdev, d);
@@ -201,7 +211,7 @@ static int fpc_irq_probe(struct platform_device *pdev)
 		if (!of_property_read_u32(np, "fpc,gpio_irq", &val))
 			d->irq = gpio_to_irq((int)val);
 	}
-	if (!d->irq) {
+	if (d->irq <= 0) {
 		dev_err(&pdev->dev, "no usable irq\n");
 		return -ENODEV;
 	}
@@ -217,7 +227,8 @@ static int fpc_irq_probe(struct platform_device *pdev)
 		}
 	}
 
-	ret = devm_request_irq(&pdev->dev, d->irq, fpc_irq_handler, 0,
+	ret = devm_request_threaded_irq(&pdev->dev, d->irq, NULL, fpc_irq_handler,
+				       IRQF_ONESHOT | IRQF_TRIGGER_RISING,
 			       "fpc_irq", d);
 	if (ret) {
 		dev_err(&pdev->dev, "request_irq %d failed: %d\n",
@@ -238,6 +249,8 @@ static int fpc_irq_probe(struct platform_device *pdev)
 
 	ret = sysfs_create_group(&pdev->dev.kobj, &fpc_irq_attr_group);
 	if (ret) {
+		if (d->spi_clk)
+			clk_put(d->spi_clk);
 		dev_err(&pdev->dev, "sysfs group failed: %d\n", ret);
 		return ret;
 	}
@@ -252,8 +265,12 @@ static int fpc_irq_remove(struct platform_device *pdev)
 	struct fpc_irq_data *d = platform_get_drvdata(pdev);
 
 	sysfs_remove_group(&pdev->dev.kobj, &fpc_irq_attr_group);
-	if (d->spi_clk)
+	if (d->wake_on)
+		disable_irq_wake(d->irq);
+	if (d->clock_on)
 		clk_disable_unprepare(d->spi_clk);
+	if (d->spi_clk)
+		clk_put(d->spi_clk);
 	return 0;
 }
 
@@ -272,6 +289,18 @@ static struct platform_driver fpc_irq_driver = {
 	},
 };
 
+#ifdef CONFIG_GOODIX_FINGERPRINT
+/* The shared SPI1 probe must identify an FPC before taking IRQ86. */
+int nikel_fpc_register(void)
+{
+	return platform_driver_register(&fpc_irq_driver);
+}
+
+void nikel_fpc_unregister(void)
+{
+	platform_driver_unregister(&fpc_irq_driver);
+}
+#else
 static int __init fpc_irq_init(void)
 {
 	return platform_driver_register(&fpc_irq_driver);
@@ -283,6 +312,7 @@ static void __exit fpc_irq_exit(void)
 	platform_driver_unregister(&fpc_irq_driver);
 }
 module_exit(fpc_irq_exit);
+#endif
 
 MODULE_DESCRIPTION("FPC TEE fingerprint IRQ/clock/reset sysfs bridge");
 MODULE_LICENSE("GPL v2");

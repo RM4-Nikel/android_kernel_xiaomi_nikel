@@ -13,3 +13,4 @@ obj-y   +=  tpd_setting.o
 
 obj-$(CONFIG_TOUCHSCREEN_MTK_FT5346)	+=  ft5346/
 
+obj-$(CONFIG_TOUCHSCREEN_NIKEL_ALTERNATES) += nikel_touch.o

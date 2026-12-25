@@ -32,5 +32,9 @@ config TOUCHSCREEN_MTK_FT5346
 	  To compile this dirver as a module, choose M here: the
 	  module will be called.
 
+config TOUCHSCREEN_NIKEL_ALTERNATES
+	bool "Nikel alternate I2C4 touch panels"
+	depends on TOUCHSCREEN_MTK_FT5346 && I2C && OF
+
 source "drivers/input/touchscreen/mediatek/ft5346/Kconfig"
 endif

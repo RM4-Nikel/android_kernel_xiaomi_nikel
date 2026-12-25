@@ -1,10 +1,12 @@
 # Nikel multirevision kernel checks
 
 The ARM64 3.18.22+ test kernel built with GCC 4.9. The linked kernel and
-compiled DTB were checked alongside the device bring-up tests. The phone
-also ran local audit and sensor changes outside this driver series. The
-published series has the same relevant driver files. A clean build of
-these repository heads has not been flashed.
+compiled DTB were checked alongside the device bring-up tests. The audit and sensor changes used on
+the test handset are now included on this branch. Pair the kernel with
+the matching device tree for the dedicated sensor paths. A clean build
+of the merged branches has not been flashed.
+
+[Sensor and SELinux verification](https://github.com/RM4-Nikel/android_device_xiaomi_nikel/blob/lineage-16.0-test/docs/los16-sensors-audio-mtk-20261217.md)
 
 | Component | Selection and test result |
 | --- | --- |

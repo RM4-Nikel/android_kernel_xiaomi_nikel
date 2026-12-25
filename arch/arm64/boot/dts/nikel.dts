@@ -729,6 +729,11 @@
 /* NFC end */
 
 &i2c4 {
+	atmel_cap_touch@4a {
+		compatible = "mediatek,atmel_cap_touch";
+		reg = <0x4a>;
+	};
+
 	gt_cap_touch@5d {
 		compatible = "mediatek,gt_cap_touch";
 		reg = <0x5d>;

@@ -1585,6 +1585,12 @@ static int nikel_is_fpc1145(struct spi_device *spi)
 		memset(buf, 0, 8);
 		buf[0] = 0xfc;
 		ret = spi_sync_transfer(spi, &xfer, 1);
+		/* On Trustonic-owned SPI1 the MT6797 controller returns
+		 * -EINVAL before issuing a transfer (IRQ state unavailable).
+		 * Keep the legacy TEE discovery path if we saw no FPC ID.
+		 */
+		if (ret == -EINVAL && !matches)
+			return 0;
 		if (!ret && buf[5] == 0x94 && buf[6] == 0x00) {
 			if (++matches == 2)
 				return 1;

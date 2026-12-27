@@ -11,6 +11,13 @@ The device tree handles the unsupported optional video merge hint.
 See the [camera and decoder tests](https://github.com/RM4-Nikel/android_device_xiaomi_nikel/blob/lineage-16.0-test/docs/los16-hwc2-media-20261216.md).
 See [Binder port and build notes](Documentation/nikel-binder-los16.md).
 
+## Notification LED
+
+Nikel uses ISINK2 and ISINK3 for blue and green. The PMIC blink path now
+accepts both channels at 8 mA. Pair this kernel with the updated device
+tree for timer permissions and charging colors.
+See the [LED test on Nikel](Documentation/nikel-led-20261227.md).
+
 ## Nikel hardware revisions
 
 The same `nikel_defconfig` registers BOE NT35532, Tianma Phantom and

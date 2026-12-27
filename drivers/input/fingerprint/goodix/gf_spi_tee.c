@@ -1086,7 +1086,6 @@ static int gf_open(struct inode *inode, struct file *filp)
 	}
 
 	if (status == 0) {
-		gf_spi_clk_enable(1);
 		mutex_lock(&gf_dev->buf_lock);
 		if (gf_dev->spi_buffer == NULL) {
 			gf_dev->spi_buffer = kzalloc(bufsiz, GFP_KERNEL);
@@ -1098,6 +1097,9 @@ static int gf_open(struct inode *inode, struct file *filp)
 		mutex_unlock(&gf_dev->buf_lock);
 
 		if (status == 0) {
+			/* Match the last-close clock release under device_list_lock. */
+			if (!gf_dev->users)
+				gf_spi_clk_enable(1);
 			gf_dev->users++;
 			filp->private_data = gf_dev;
 			nonseekable_open(inode, filp);

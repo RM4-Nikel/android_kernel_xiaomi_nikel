@@ -1304,6 +1304,13 @@ static void mt_spi_cleanup(struct spi_device *spidev)
 
 }
 
+#if !defined(CONFIG_MTK_CLKMGR)
+static void mt_spi_unprepare(void *data)
+{
+	clk_unprepare(data);
+}
+#endif
+
 static int __init mt_spi_probe(struct platform_device *pdev)
 {
 	int ret = 0;
@@ -1410,13 +1417,21 @@ static int __init mt_spi_probe(struct platform_device *pdev)
 	}
 
 	spi_master_set_devdata(master, ms);
-	spi_pdev[pdev->id] = pdev;
 #if !defined(CONFIG_MTK_CLKMGR)
 	/*
-	 * prepare the clock source
+	 * Atomic transfer paths only gate the clock. TEE clients may hold
+	 * an enable across suspend, so pair preparation with driver lifetime.
 	 */
 	ret = clk_prepare(ms->clk_main);
+	if (ret)
+		goto out_free;
+	ret = devm_add_action(&pdev->dev, mt_spi_unprepare, ms->clk_main);
+	if (ret) {
+		clk_unprepare(ms->clk_main);
+		goto out_free;
+	}
 #endif
+	spi_pdev[pdev->id] = pdev;
 	/*
 	 * enable clk before access spi register
 	 */
@@ -1469,50 +1484,6 @@ static int __exit mt_spi_remove(struct platform_device *pdev)
 	return 0;
 }
 
-#ifdef CONFIG_PM
-static int mt_spi_suspend(struct platform_device *pdev, pm_message_t message)
-{
-	/* if interrupt is enabled,
-	 * then wait for interrupt complete. */
-	struct mt_spi_t *ms;
-	struct spi_master *master = platform_get_drvdata(pdev);
-
-	ms = spi_master_get_devdata(master);
-
-#if !defined(CONFIG_MTK_CLKMGR)
-	/*
-	 * unprepare the clock source
-	 */
-	clk_unprepare(ms->clk_main);
-	SPI_DBG("spi mt_spi_suspend clk_unpreparer success.\n");
-#endif
-	return 0;
-}
-
-static int mt_spi_resume(struct platform_device *pdev)
-{
-#if !defined(CONFIG_MTK_CLKMGR)
-	int ret;
-#endif
-	struct mt_spi_t *ms;
-	struct spi_master *master = platform_get_drvdata(pdev);
-
-	ms = spi_master_get_devdata(master);
-
-#if !defined(CONFIG_MTK_CLKMGR)
-	/*
-	 * prepare the clock source
-	 */
-	ret = clk_prepare(ms->clk_main);
-	SPI_DBG("spi mt_spi_resume clk_prepare success.\n");
-#endif
-	return 0;
-}
-#else
-#define mt_spi_suspend NULL
-#define mt_spi_resume NULL
-#endif
-
 static const struct of_device_id mt_spi_of_match[] = {
 	{.compatible = "mediatek,mt6735-spi",},
 	{.compatible = "mediatek,mt6735m-spi",},
@@ -1530,8 +1501,6 @@ struct platform_driver mt_spi_driver = {
 		   .of_match_table = mt_spi_of_match,
 		   },
 	.probe = mt_spi_probe,
-	.suspend = mt_spi_suspend,
-	.resume = mt_spi_resume,
 	.remove = __exit_p(mt_spi_remove),
 };
 

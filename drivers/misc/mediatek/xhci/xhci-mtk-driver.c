@@ -14,6 +14,11 @@
 #include <xhci.h>
 #include "xhci-mtk-driver.h"
 #include "xhci-mtk-power.h"
+#if defined(CONFIG_ARCH_MT6797) && defined(CONFIG_MTK_BQ24296_SUPPORT) && \
+	defined(CONFIG_MTK_SMART_BATTERY)
+#include <mt-plat/nikel_otg.h>
+#define NIKEL_BQ24296_OTG
+#endif
 #include <linux/kernel.h>	/* printk() */
 #include <linux/slab.h>
 #include <linux/delay.h>
@@ -389,18 +394,21 @@ int mtk_is_hub_active(void)
 	return ret;
 }
 #endif
-static void mtk_enable_otg_mode(void)
+static int mtk_enable_otg_mode(void)
 {
 #if defined(CONFIG_MTK_BQ25896_SUPPORT)
 	bq25890_otg_en(0x01);
 	bq25890_set_boost_ilim(0x03);	/* 1.3A */
 #elif defined(CONFIG_MTK_OTG_PMIC_BOOST_5V)
 	mtk_enable_pmic_otg_mode();
+#elif defined(NIKEL_BQ24296_OTG) && !defined(CONFIG_MTK_BQ25898_DUAL_SUPPORT)
+	return nikel_bq24296_otg(true);
 #endif
 #if defined(CONFIG_MTK_BQ25898_DUAL_SUPPORT)
 	bq25898_otg_en(0x01);
 	bq25898_set_boost_ilim(0x01);
 #endif
+	return 0;
 }
 
 static void mtk_disable_otg_mode(void)
@@ -409,6 +417,9 @@ static void mtk_disable_otg_mode(void)
 	bq25890_otg_en(0x0);
 #elif defined(CONFIG_MTK_OTG_PMIC_BOOST_5V)
 	mtk_disable_pmic_otg_mode();
+#elif defined(NIKEL_BQ24296_OTG) && !defined(CONFIG_MTK_BQ25898_DUAL_SUPPORT)
+	if (nikel_bq24296_otg(false))
+		pr_err("xhci: BQ24296 OTG disable failed\n");
 #endif
 #if defined(CONFIG_MTK_BQ25898_DUAL_SUPPORT)
 	bq25898_otg_en(0x0);
@@ -509,7 +520,12 @@ static int mtk_xhci_driver_load(void)
 	/* for performance, fixed the interrupt moderation from 0xA0(default) to 0x30 */
 	mtk_xhci_imod_set(0x30);
 
-	mtk_enable_otg_mode();
+	ret = mtk_enable_otg_mode();
+	if (ret) {
+		pr_err("xhci: OTG power setup failed: %d\n", ret);
+		mtk_xhci_hcd_cleanup();
+		goto _err;
+	}
 	enableXhciAllPortPower(mtk_xhci);
 
 	return 0;

@@ -11,6 +11,7 @@
 #include <linux/of_address.h>
 #endif
 #include <mt-plat/charging.h>
+#include <mt-plat/nikel_otg.h>
 #include "bq24296.h"
 
 /**********************************************************
@@ -219,6 +220,53 @@ void bq24296_set_vindpm(kal_uint32 val)
                                     (kal_uint8)(CON0_VINDPM_MASK),
                                     (kal_uint8)(CON0_VINDPM_SHIFT)
                                     );
+}
+
+/* Keep OTG writes separate from the charging policy. Never write a
+ * zero-based register image if the preceding I2C read failed.
+ */
+static int nikel_otg_update(u8 reg, u8 mask, u8 value)
+{
+	u8 old;
+
+	if (!bq24296_read_byte(reg, &old))
+		return -EIO;
+	if (!bq24296_write_byte(reg, (old & ~mask) | (value & mask)))
+		return -EIO;
+	return 0;
+}
+
+int nikel_bq24296_otg(bool enable)
+{
+	const u8 otg = BIT(CON1_OTG_CONFIG_SHIFT);
+	u8 id;
+	int ret;
+
+	if (!chargin_hw_init_done || !g_bq24296_hw_exist)
+		return -ENODEV;
+	if (!enable)
+		return nikel_otg_update(bq24296_CON1, otg, 0);
+
+	/* Xiaomi checks REG0A bit 4 before enabling the Nikel boost path. */
+	if (!bq24296_read_byte(bq24296_CON10, &id))
+		return -EIO;
+	if (!id || (id & BIT(4)))
+		return -ENODEV;
+
+	/* Stock xHCI order: OTG_CONFIG, BOOSTV, BOOST_LIM, EN_HIZ. */
+	ret = nikel_otg_update(bq24296_CON1, otg, otg);
+	if (!ret)
+		ret = nikel_otg_update(bq24296_CON6,
+				CON6_BOOSTV_MASK << CON6_BOOSTV_SHIFT,
+				7 << CON6_BOOSTV_SHIFT);
+	if (!ret)
+		ret = nikel_otg_update(bq24296_CON1, BIT(CON1_BOOST_LIM_SHIFT),
+				BIT(CON1_BOOST_LIM_SHIFT));
+	if (!ret)
+		ret = nikel_otg_update(bq24296_CON0, BIT(CON0_EN_HIZ_SHIFT), 0);
+	if (ret && nikel_otg_update(bq24296_CON1, otg, 0))
+		pr_err("BQ24296: failed to clear OTG after I2C error\n");
+	return ret;
 }
 
 /* BQ24296 REG00[2:0] is the input ceiling, not battery current. */

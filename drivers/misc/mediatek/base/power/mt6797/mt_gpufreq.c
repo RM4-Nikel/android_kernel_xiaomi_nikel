@@ -936,12 +936,32 @@ static void mt_gpufreq_set_initial(void)
 	mutex_unlock(&mt_gpufreq_lock);
 }
 
+#ifdef VGPU_SET_BY_EXTIC
+/* Keep the existing 100 us fallback on unknown or unreadable regulators. */
+static int nikel_gpu_slew_rate(unsigned char direction)
+{
+	unsigned char reg_val;
+	unsigned int code;
+
+	switch (get_ext_buck2_type()) {
+	case EXT_RT5735:
+		return rt_get_slew_rate(direction);
+	case EXT_FAN53555:
+		if (fan53555_read_byte(EXTIC_VGPU_CTRL, &reg_val) != 1)
+			return 0;
+		code = (reg_val >> EXTIC_VGPU_SLEW_SHIFT) & EXTIC_VGPU_SLEW_MASK;
+		return code <= 6 ? 1 << (6 - code) : 0;
+	default:
+		return 0;
+	}
+}
+#endif
+
 static unsigned int mt_gpufreq_calc_pmic_settle_time(unsigned int volt_old, unsigned int volt_new)
 {
 	unsigned int delay = 100;
 #if defined(VGPU_SET_BY_EXTIC)
-	unsigned char reg_val;
-	unsigned int slew_rate = 0;
+	int slew_rate = 0;
 #endif
 
 	if (volt_new == volt_old) {
@@ -950,27 +970,17 @@ static unsigned int mt_gpufreq_calc_pmic_settle_time(unsigned int volt_old, unsi
 #ifdef VGPU_SET_BY_PMIC
 		delay = PMIC_VOLT_UP_SETTLE_TIME(volt_old, volt_new);
 #elif defined(VGPU_SET_BY_EXTIC)
-		if (get_ext_buck2_type() == EXT_RT5735) {
-			slew_rate = rt_get_slew_rate(RT_DVS_UP);
-		} else if (get_ext_buck2_type() == EXT_FAN53555) {
-			fan53555_read_byte(0x2, &reg_val);
-			slew_rate = 1 << (6 - ((reg_val >> 4) & (0x7)));
-		} else {
-			slew_rate = 0;
-		}
-		delay = EXTIC_VOLT_UP_SETTLE_TIME(volt_old, volt_new, slew_rate);
+		slew_rate = nikel_gpu_slew_rate(RT_DVS_UP);
+		if (slew_rate > 0)
+			delay = EXTIC_VOLT_UP_SETTLE_TIME(volt_old, volt_new, slew_rate);
 #endif
 	} else {
 #ifdef VGPU_SET_BY_PMIC
 		delay = PMIC_VOLT_DOWN_SETTLE_TIME(volt_old, volt_new);
 #elif defined(VGPU_SET_BY_EXTIC)
-		if (get_ext_buck2_type() == EXT_RT5735) {
-			slew_rate = rt_get_slew_rate(RT_DVS_DOWN);
-		} else if (get_ext_buck2_type() == EXT_FAN53555) {
-			fan53555_read_byte(0x2, &reg_val);
-			slew_rate = 1 << (6 - ((reg_val >> 4) & (0x7)));
-		}
-		delay = EXTIC_VOLT_DOWN_SETTLE_TIME(volt_old, volt_new, slew_rate);
+		slew_rate = nikel_gpu_slew_rate(RT_DVS_DOWN);
+		if (slew_rate > 0)
+			delay = EXTIC_VOLT_DOWN_SETTLE_TIME(volt_old, volt_new, slew_rate);
 #endif
 	}
 #ifdef VGPU_SET_BY_PMIC

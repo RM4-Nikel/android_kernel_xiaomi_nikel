@@ -277,6 +277,20 @@ int fence_add_callback(struct fence *fence, struct fence_cb *cb,
 }
 EXPORT_SYMBOL(fence_add_callback);
 
+/* Called with fence->lock held, including on interrupted waits. */
+static void fence_unlink_waiter(struct fence *fence, struct fence_cb *cb)
+{
+	list_del_init(&cb->node);
+	if (!list_empty(&fence->cb_list) ||
+	    test_bit(FENCE_FLAG_SIGNALED_BIT, &fence->flags) ||
+	    !fence->ops->disable_signaling)
+		return;
+
+	fence->ops->disable_signaling(fence);
+	/* A later waiter must be able to arm this fence again. */
+	clear_bit(FENCE_FLAG_ENABLE_SIGNAL_BIT, &fence->flags);
+}
+
 /**
  * fence_remove_callback - remove a callback from the signaling list
  * @fence:	[in]	the fence to wait on
@@ -302,7 +316,7 @@ fence_remove_callback(struct fence *fence, struct fence_cb *cb)
 
 	ret = !list_empty(&cb->node);
 	if (ret)
-		list_del_init(&cb->node);
+		fence_unlink_waiter(fence, cb);
 
 	spin_unlock_irqrestore(fence->lock, flags);
 
@@ -385,7 +399,7 @@ fence_default_wait(struct fence *fence, bool intr, signed long timeout)
 	}
 
 	if (!list_empty(&cb.base.node))
-		list_del(&cb.base.node);
+		fence_unlink_waiter(fence, &cb.base);
 	__set_current_state(TASK_RUNNING);
 
 out:

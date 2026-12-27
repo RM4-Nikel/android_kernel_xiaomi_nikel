@@ -107,6 +107,7 @@ struct fence_cb {
  * @get_driver_name: returns the driver name.
  * @get_timeline_name: return the name of the context this fence belongs to.
  * @enable_signaling: enable software signaling of fence.
+ * @disable_signaling: optional paired cancellation under the fence lock.
  * @signaled: [optional] peek whether the fence is signaled, can be null.
  * @wait: custom wait implementation, or fence_default_wait.
  * @release: [optional] called on destruction of fence, can be null
@@ -173,6 +174,7 @@ struct fence_ops {
 	int (*fill_driver_data)(struct fence *fence, void *data, int size);
 	void (*fence_value_str)(struct fence *fence, char *str, int size);
 	void (*timeline_value_str)(struct fence *fence, char *str, int size);
+	void (*disable_signaling)(struct fence *fence);
 };
 
 void fence_init(struct fence *fence, const struct fence_ops *ops,

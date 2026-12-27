@@ -1570,25 +1570,31 @@ static struct spi_device *fpc_owner;
  * fpc1020_common.c chip_data entry for FPC1020_CHIP_1145X.
  * Do not infer FPC from a failed Goodix transaction or a floating bus.
  */
-static bool nikel_is_fpc1145(struct spi_device *spi)
+static int nikel_is_fpc1145(struct spi_device *spi)
 {
 	struct spi_transfer xfer = { .len = 3 };
 	u8 *buf = g_gf_dev->spi_buffer;
-	int i;
+	int i, ret, matches = 0;
 
 	if (spi->master->bus_num != 1 || bufsiz < 8)
-		return false;
+		return -EINVAL;
 	xfer.tx_buf = buf;
 	xfer.rx_buf = buf + 4;
 	gf_hw_reset(10);
-	for (i = 0; i < 2; i++) {
+	for (i = 0; i < 3; i++) {
 		memset(buf, 0, 8);
 		buf[0] = 0xfc;
-		if (spi_sync_transfer(spi, &xfer, 1) ||
-		    buf[5] != 0x94 || buf[6] != 0x00)
-			return false;
+		ret = spi_sync_transfer(spi, &xfer, 1);
+		if (!ret && buf[5] == 0x94 && buf[6] == 0x00) {
+			if (++matches == 2)
+				return 1;
+		} else if (!ret && !matches) {
+			/* Preserve the existing Goodix path on a clean non-FPC ID. */
+			return 0;
+		}
 	}
-	return true;
+	/* A failed transfer or contradictory FPC ID is not a Goodix match. */
+	return -EIO;
 }
 #endif
 
@@ -1660,7 +1666,14 @@ static int gf_probe(struct spi_device *spi)
 
 #ifdef CONFIG_FPC_TEE_IRQ
 	/* Keep SPI1 attached for pinmux and power, but publish only one ABI. */
-	if (nikel_is_fpc1145(spi)) {
+	status = nikel_is_fpc1145(spi);
+	if (status < 0) {
+		dev_err(&spi->dev, "Nikel fingerprint ID inconclusive: %d\n", status);
+		gf_spi_clk_enable(0);
+		gf_hw_power_enable(0);
+		goto err_dispatch;
+	}
+	if (status > 0) {
 		gf_spi_clk_enable(0);
 		status = nikel_fpc_register();
 		if (status) {
@@ -1819,9 +1832,6 @@ err_devno:
 
 err_class:
 	mutex_unlock(&device_list_lock);
-	spi_set_drvdata(spi, NULL);
-	gf_dev->spi = NULL;
-	kfree(gf_dev);
 
 #ifdef SUPPORT_REE_SPI
 err_fw:
@@ -1831,6 +1841,8 @@ err_dispatch:
 #endif
 	kfree(gf_dev->spi_buffer);
 err_buf:
+	spi->controller_data = NULL;
+	g_gf_dev = NULL;
 	spi_set_drvdata(spi, NULL);
 	gf_dev->spi = NULL;
 	kfree(gf_dev);

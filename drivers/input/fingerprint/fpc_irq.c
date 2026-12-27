@@ -291,9 +291,23 @@ static struct platform_driver fpc_irq_driver = {
 
 #ifdef CONFIG_GOODIX_FINGERPRINT
 /* The shared SPI1 probe must identify an FPC before taking IRQ86. */
+static int nikel_fpc_bound(struct device *dev, void *unused)
+{
+	return 1;
+}
+
 int nikel_fpc_register(void)
 {
-	return platform_driver_register(&fpc_irq_driver);
+	int ret = platform_driver_register(&fpc_irq_driver);
+
+	if (ret)
+		return ret;
+	/* Driver registration alone succeeds even when the IRQ probe failed. */
+	if (driver_for_each_device(&fpc_irq_driver.driver, NULL, NULL,
+				   nikel_fpc_bound) == 1)
+		return 0;
+	platform_driver_unregister(&fpc_irq_driver);
+	return -ENODEV;
 }
 
 void nikel_fpc_unregister(void)

@@ -112,16 +112,19 @@ void unlockadcch3(void)
 	mutex_unlock(&auxadc_ch3_mutex);
 }
 
+/* A wakeup source is not a counting lock. Keep its ownership
+ * inside the same mutex for every conversion, including error exits.
+ */
 void pmic_auxadc_lock(void)
 {
-	wake_lock(&pmicAuxadc_irq_lock);
 	mutex_lock(&pmic_adc_mutex);
+	wake_lock(&pmicAuxadc_irq_lock);
 }
 
 void pmic_auxadc_unlock(void)
 {
-	mutex_unlock(&pmic_adc_mutex);
 	wake_unlock(&pmicAuxadc_irq_lock);
+	mutex_unlock(&pmic_adc_mutex);
 }
 
 void pmic_auxadc_debug(int index)
@@ -173,8 +176,7 @@ signed int PMIC_IMM_GetCurrent(void)
 	pmic_set_register_value(PMIC_RG_AUXADC_CK_PDN, 0);
 	pmic_set_register_value(PMIC_RG_AUXADC_SMPS_CK_PDN_HWEN, 0);
 */
-	wake_lock(&pmicAuxadc_irq_lock);
-	mutex_lock(&pmic_adc_mutex);
+	pmic_auxadc_lock();
 	ret = pmic_config_interface(MT6351_AUXADC_RQST0_SET, 0x3, 0xffff, 0);
 
 	while (pmic_get_register_value(PMIC_AUXADC_ADC_RDY_CH0_BY_AP) != 1) {
@@ -217,8 +219,7 @@ signed int PMIC_IMM_GetCurrent(void)
 	     g_I_SENSE_offset) * 1000 / batt_meter_cust_data.cust_r_sense;
 #endif
 
-	mutex_unlock(&pmic_adc_mutex);
-	wake_unlock(&pmicAuxadc_irq_lock);
+	pmic_auxadc_unlock();
 	/*
 	pmic_set_register_value(PMIC_RG_AUXADC_SMPS_CK_PDN, 0x1);
 	*/
@@ -286,8 +287,7 @@ unsigned int PMIC_IMM_GetOneChannelValue(pmic_adc_ch_list_enum dwChannel, int de
 	pmic_set_register_value(PMIC_STRUP_AUXADC_RSTB_SEL, 1);
 	/* END only used for PMIC_DVT */
 #endif
-	wake_lock(&pmicAuxadc_irq_lock);
-	mutex_lock(&pmic_adc_mutex);
+	pmic_auxadc_lock();
 
 	if (dwChannel == 3)
 		mutex_lock(&auxadc_ch3_mutex);
@@ -477,8 +477,7 @@ unsigned int PMIC_IMM_GetOneChannelValue(pmic_adc_ch_list_enum dwChannel, int de
 
 	default:
 		PMICLOG2("[AUXADC] Invalid channel value(%d,%d)\n", dwChannel, trimd);
-		mutex_unlock(&pmic_adc_mutex);
-		wake_unlock(&pmicAuxadc_irq_lock);
+		pmic_auxadc_unlock();
 		return -1;
 		break;
 	}
@@ -577,15 +576,13 @@ unsigned int PMIC_IMM_GetOneChannelValue(pmic_adc_ch_list_enum dwChannel, int de
 		break;
 	default:
 		PMICLOG2("[AUXADC] Invalid channel value(%d,%d)\n", dwChannel, trimd);
-		mutex_unlock(&pmic_adc_mutex);
-		wake_unlock(&pmicAuxadc_irq_lock);
+		pmic_auxadc_unlock();
 		return -1;
 		break;
 	}
 	PMICLOG2("[AUXADC] ch:%d(%x, %x, %x, %x)\n", dwChannel, adc_result,
 		ret_data, g_pmic_pad_vbif28_vol, pmic_get_register_value(PMIC_BATON_TDET_EN));
-	mutex_unlock(&pmic_adc_mutex);
-	wake_unlock(&pmicAuxadc_irq_lock);
+	pmic_auxadc_unlock();
 	/*
 	pmic_set_register_value(PMIC_RG_AUXADC_SMPS_CK_PDN, 0x1);
 	*/
@@ -616,12 +613,9 @@ unsigned int PMIC_IMM_GetOneChannelValueMD(unsigned char dwChannel, int deCount,
 		return -1;
 
 
-	wake_lock(&pmicAuxadc_irq_lock);
-	mutex_lock(&pmic_adc_mutex);
+	pmic_auxadc_lock();
 	ret = pmic_config_interface(MT6351_TOP_CLKSQ_SET, (1 << 3), 0xffff, 0);
 	ret = pmic_config_interface(MT6351_AUXADC_RQST1_SET, (1 << dwChannel), 0xffff, 0);
-	mutex_unlock(&pmic_adc_mutex);
-	wake_unlock(&pmicAuxadc_irq_lock);
 	udelay(10);
 
 	switch (dwChannel) {
@@ -689,7 +683,7 @@ unsigned int PMIC_IMM_GetOneChannelValueMD(unsigned char dwChannel, int deCount,
 
 	default:
 		PMICLOG2("[AUXADC] Invalid channel value(%d,%d)\n", dwChannel, trimd);
-		wake_unlock(&pmicAuxadc_irq_lock);
+		pmic_auxadc_unlock();
 		return -1;
 		break;
 	}
@@ -717,12 +711,12 @@ unsigned int PMIC_IMM_GetOneChannelValueMD(unsigned char dwChannel, int deCount,
 		break;
 	default:
 		PMICLOG2("[AUXADC] Invalid channel value(%d,%d)\n", dwChannel, trimd);
-		wake_unlock(&pmicAuxadc_irq_lock);
+		pmic_auxadc_unlock();
 		return -1;
 		break;
 	}
 
-	wake_unlock(&pmicAuxadc_irq_lock);
+	pmic_auxadc_unlock();
 
 	PMICLOG2("[AUXADC] PMIC_IMM_GetOneChannelValueMD ch=%d raw=%d data=%d\n", dwChannel,
 		ret_data, adc_result);

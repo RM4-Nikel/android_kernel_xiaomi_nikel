@@ -694,7 +694,9 @@ int mt_led_blink_pmic(enum mt65xx_led_pmic pmic_type, struct nled_setting *led)
 	LEDS_DEBUG("led_blink_pmic: pmic_type=%d\n", pmic_type);
 
 	if ((pmic_type != MT65XX_LED_PMIC_NLED_ISINK0
-	     && pmic_type != MT65XX_LED_PMIC_NLED_ISINK1)
+	     && pmic_type != MT65XX_LED_PMIC_NLED_ISINK1
+	     && pmic_type != MT65XX_LED_PMIC_NLED_ISINK2
+	     && pmic_type != MT65XX_LED_PMIC_NLED_ISINK3)
 	    || led->nled_mode != NLED_BLINK) {
 		return -1;
 	}
@@ -735,7 +737,7 @@ int mt_led_blink_pmic(enum mt65xx_led_pmic pmic_type, struct nled_setting *led)
 		pmic_set_register_value(PMIC_RG_DRV_ISINK4_CK_PDN, 0);
 		pmic_set_register_value(PMIC_RG_DRV_ISINK4_CK_CKSEL, 0);
 		pmic_set_register_value(PMIC_ISINK_CH4_MODE, ISINK_PWM_MODE);
-		pmic_set_register_value(PMIC_ISINK_CH4_STEP, ISINK_3);	/* 16mA */
+		pmic_set_register_value(PMIC_ISINK_CH4_STEP, ISINK_1);	/* 8mA */
 		pmic_set_register_value(PMIC_ISINK_DIM4_DUTY, duty);
 		pmic_set_register_value(PMIC_ISINK_DIM4_FSEL,
 					pmic_freqsel_array[time_index]);
@@ -745,7 +747,7 @@ int mt_led_blink_pmic(enum mt65xx_led_pmic pmic_type, struct nled_setting *led)
 		pmic_set_register_value(PMIC_RG_DRV_ISINK5_CK_PDN, 0);
 		pmic_set_register_value(PMIC_RG_DRV_ISINK5_CK_CKSEL, 0);
 		pmic_set_register_value(PMIC_ISINK_CH5_MODE, ISINK_PWM_MODE);
-		pmic_set_register_value(PMIC_ISINK_CH5_STEP, ISINK_3);	/* 16mA */
+		pmic_set_register_value(PMIC_ISINK_CH5_STEP, ISINK_1);	/* 8mA */
 		pmic_set_register_value(PMIC_ISINK_DIM5_DUTY, duty);
 		pmic_set_register_value(PMIC_ISINK_DIM5_FSEL,
 					pmic_freqsel_array[time_index]);

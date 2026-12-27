@@ -1547,7 +1547,8 @@ static void wlanSetMulticastListWorkQueue(struct work_struct *work)
 		u4PacketFilter |= PARAM_PACKET_FILTER_BROADCAST;
 
 	if (prDev->flags & IFF_MULTICAST) {
-		if ((prDev->flags & IFF_ALLMULTI) || (netdev_mc_count(prDev) > MAX_NUM_GROUP_ADDR))
+		if (((prDev->flags & IFF_ALLMULTI) && !prGlueInfo->fgIsInSuspendMode) ||
+		    netdev_mc_count(prDev) > MAX_NUM_GROUP_ADDR)
 			u4PacketFilter |= PARAM_PACKET_FILTER_ALL_MULTICAST;
 		else
 			u4PacketFilter |= PARAM_PACKET_FILTER_MULTICAST;
@@ -1577,13 +1578,20 @@ static void wlanSetMulticastListWorkQueue(struct work_struct *work)
 		}
 
 		prMCAddrList = kalMemAlloc(MAX_NUM_GROUP_ADDR * ETH_ALEN, VIR_MEM_TYPE);
-
-		netdev_for_each_mc_addr(ha, prDev) {
-			if (i < MAX_NUM_GROUP_ADDR) {
-				memcpy((prMCAddrList + i * ETH_ALEN), ha->addr, ETH_ALEN);
-				i++;
-			}
+		if (!prMCAddrList) {
+			kalHaltUnlock();
+			return;
 		}
+
+		/* Snapshot memberships under the netdev lock, not across kalIoctl. */
+		netif_addr_lock_bh(prDev);
+		netdev_for_each_mc_addr(ha, prDev) {
+			if (i == MAX_NUM_GROUP_ADDR)
+				break;
+			memcpy(prMCAddrList + i * ETH_ALEN, ha->addr, ETH_ALEN);
+			i++;
+		}
+		netif_addr_unlock_bh(prDev);
 
 		kalHaltUnlock();
 
@@ -2405,6 +2413,10 @@ VOID wlanSetSuspendMode(P_GLUE_INFO_T prGlueInfo, BOOLEAN fgEnable)
 	if (!prDev)
 		return;
 
+	/* Recompute the STA filter for each power transition. The OID keeps
+	 * the P2P bits and the worker restores current multicast memberships.
+	 */
+	wlanSetMulticastList(prDev);
 	kalSetNetAddressFromInterface(prGlueInfo, prDev, fgEnable);
 }
 

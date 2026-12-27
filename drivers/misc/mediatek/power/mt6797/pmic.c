@@ -42,6 +42,7 @@
 #include <linux/list.h>
 #include <linux/mutex.h>
 #include <linux/kthread.h>
+#include <linux/freezer.h>
 /*
 #if !defined CONFIG_HAS_WAKELOCKS
 #include <linux/pm_wakeup.h>  included in linux/device.h
@@ -2745,11 +2746,16 @@ int bat_percent_notify_handler(void *unused)
 	ktime_t ktime;
 	int bat_per_val = 0;
 
+	/* Defer timer work during suspend. Keep the pending sample for thaw. */
+	set_freezable();
 	do {
 		ktime = ktime_set(10, 0);
 
-		wait_event_interruptible(bat_percent_notify_waiter,
-					 (bat_percent_notify_flag == true));
+		if (wait_event_freezable(bat_percent_notify_waiter,
+				READ_ONCE(bat_percent_notify_flag) || kthread_should_stop()))
+			continue;
+		if (kthread_should_stop())
+			break;
 
 #if !defined CONFIG_HAS_WAKELOCKS
 		__pm_stay_awake(&bat_percent_notify_lock);
@@ -2770,7 +2776,7 @@ int bat_percent_notify_handler(void *unused)
 			exec_battery_percent_callback(BATTERY_PERCENT_LEVEL_0);
 		} else {
 		}
-		bat_percent_notify_flag = false;
+		WRITE_ONCE(bat_percent_notify_flag, false);
 
 		PMICLOG("bat_per_level=%d,bat_per_val=%d\n", g_battery_percent_level, bat_per_val);
 
@@ -2790,7 +2796,7 @@ int bat_percent_notify_handler(void *unused)
 
 enum hrtimer_restart bat_percent_notify_task(struct hrtimer *timer)
 {
-	bat_percent_notify_flag = true;
+	WRITE_ONCE(bat_percent_notify_flag, true);
 	wake_up_interruptible(&bat_percent_notify_waiter);
 	PMICLOG("bat_percent_notify_task is called\n");
 
@@ -3514,10 +3520,16 @@ int dlpt_notify_handler(void *unused)
 #endif
 	cur_ui_soc = pre_ui_soc;
 
+	/* Defer timer work during suspend. Keep the pending sample for thaw. */
+	set_freezable();
 	do {
 		ktime = ktime_set(10, 0);
 
-		wait_event_interruptible(dlpt_notify_waiter, (dlpt_notify_flag == true));
+		if (wait_event_freezable(dlpt_notify_waiter,
+				READ_ONCE(dlpt_notify_flag) || kthread_should_stop()))
+			continue;
+		if (kthread_should_stop())
+			break;
 
 #if !defined CONFIG_HAS_WAKELOCKS
 		__pm_stay_awake(&dlpt_notify_lock);
@@ -3598,7 +3610,7 @@ int dlpt_notify_handler(void *unused)
 		}
 
 		g_dlpt_start = 1;
-		dlpt_notify_flag = false;
+		WRITE_ONCE(dlpt_notify_flag, false);
 
 		/*---------------------------------*/
 		mutex_unlock(&dlpt_notify_mutex);
@@ -3617,7 +3629,7 @@ int dlpt_notify_handler(void *unused)
 
 enum hrtimer_restart dlpt_notify_task(struct hrtimer *timer)
 {
-	dlpt_notify_flag = true;
+	WRITE_ONCE(dlpt_notify_flag, true);
 	wake_up_interruptible(&dlpt_notify_waiter);
 	PMICLOG("dlpt_notify_task is called\n");
 

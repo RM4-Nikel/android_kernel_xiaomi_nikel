@@ -46,6 +46,7 @@
 #include <linux/time.h>
 #ifdef CONFIG_OF
 #include <linux/of.h>
+#include <linux/irq.h>
 #include <linux/of_irq.h>
 #include <linux/regulator/driver.h>
 #include <linux/regulator/of_regulator.h>
@@ -501,13 +502,14 @@ struct wake_lock pmicThread_lock;
 void wake_up_pmic(void)
 {
 	PMICLOG("[wake_up_pmic]\r\n");
-	wake_up_process(pmic_thread_handle);
 
 #if !defined CONFIG_HAS_WAKELOCKS
 	__pm_stay_awake(&pmicThread_lock);
 #else
 	wake_lock(&pmicThread_lock);
 #endif
+	/* The FIFO worker may finish on another CPU before we return. */
+	wake_up_process(pmic_thread_handle);
 }
 EXPORT_SYMBOL(wake_up_pmic);
 
@@ -522,8 +524,8 @@ void mt_pmic_eint_irq(void)
 irqreturn_t mt_pmic_eint_irq(int irq, void *desc)
 {
 	/*PMICLOG("[mt_pmic_eint_irq] receive interrupt\n");*/
-	wake_up_pmic();
 	disable_irq_nosync(irq);
+	wake_up_pmic();
 	return IRQ_HANDLED;
 }
 #endif
@@ -635,11 +637,23 @@ void PMIC_EINT_SETTING(void)
 	/*	mt_gpio_set_debounce(ints[0], ints[1]);	*/
 
 		g_pmic_irq = irq_of_parse_and_map(node, 0);
-		ret = request_irq(g_pmic_irq, (irq_handler_t) mt_pmic_eint_irq, IRQF_TRIGGER_NONE, "pmic-eint", NULL);
-		if (ret > 0)
-			PMICLOG("EINT IRQ LINENNOT AVAILABLE\n");
-		/* enable_irq(g_pmic_irq); */
-		disable_irq(g_pmic_irq);
+		of_node_put(node);
+		if (!g_pmic_irq) {
+			pr_err("PMIC: unable to map EINT\n");
+			return;
+		}
+
+		/* The worker is created after this call. Its first pass drains
+		 * pending status before enabling the line for the first time.
+		 */
+		irq_set_status_flags(g_pmic_irq, IRQ_NOAUTOEN);
+		ret = request_irq(g_pmic_irq, mt_pmic_eint_irq, IRQF_TRIGGER_NONE,
+				  "pmic-eint", NULL);
+		irq_clear_status_flags(g_pmic_irq, IRQ_NOAUTOEN);
+		if (ret) {
+			pr_err("PMIC: cannot request EINT: %d\n", ret);
+			g_pmic_irq = 0;
+		}
 	} else
 		PMICLOG("can't find compatible node\n");
 #endif

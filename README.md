@@ -16,12 +16,14 @@ See [Binder port and build notes](Documentation/nikel-binder-los16.md).
 The same `nikel_defconfig` registers BOE NT35532, Tianma Phantom and
 Phantom 2. LK selects the exact panel name. Phantom 2 has a separate
 19-record startup sequence. Touch detection tries FT5346 before the
-MXT308U and GT915L alternatives. SPI1 selects the FPC1145 bridge only
-after two matching hardware ID reads. Otherwise it keeps the Goodix path.
+MXT308U and GT915L alternatives. SPI1 requires two matching FPC1145 IDs and a bound IRQ bridge.
+The driver preserves Goodix TEE discovery when Trustonic blocks the initial
+normal-world transaction with `-EINVAL`.
 
 The test handset passed display, wake and touch checks on Tianma Phantom
-and FT5346. Goodix initialized. Enrollment and unlock were skipped on this
-build. The other modules still need hardware tests.
+and FT5346. Goodix enrollment and unlock passed on LineageOS 16
+`20261227.1` in Permissive. Physical FPC1145 testing is pending.
+Use the [matching HIDL service and init configuration](https://github.com/RM4-Nikel/android_device_xiaomi_nikel/blob/lineage-16.0-test/docs/los16-goodix-20261227.md).
 
 [Driver checks and test coverage](Documentation/nikel-multirev-los16.md)
 

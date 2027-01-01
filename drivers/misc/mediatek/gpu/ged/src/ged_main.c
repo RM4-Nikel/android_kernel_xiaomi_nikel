@@ -53,6 +53,8 @@ static GED_LOG_BUF_HANDLE ghLogBuf_HWC = 0;
 /* SHIFT HWC2 opens a separate error ring at startup. */
 #define GED_LOG_BUF_COMMON_HWC_ERR "HWC_err"
 static GED_LOG_BUF_HANDLE ghLogBuf_HWC_ERR;
+/* Mali r20p0 MTK_get_gpu_ver() requests this by name, not via debugfs. */
+static GED_LOG_BUF_HANDLE ghLogBuf_gpuinfo;
 #define GED_LOG_BUF_COMMON_FENCE "FENCE"
 static GED_LOG_BUF_HANDLE ghLogBuf_FENCE = 0;
 
@@ -311,6 +313,8 @@ static void ged_exit(void)
 #endif
 	ged_log_buf_free(ghLogBuf_FENCE);
 	ghLogBuf_FENCE = 0;
+	ged_log_buf_free(ghLogBuf_gpuinfo);
+	ghLogBuf_gpuinfo = 0;
 	ged_log_buf_free(ghLogBuf_HWC_ERR);
 	ghLogBuf_HWC_ERR = 0;
 	ged_log_buf_free(ghLogBuf_HWC);
@@ -408,6 +412,10 @@ static int ged_init(void)
 	ghLogBuf_HWC = ged_log_buf_alloc(4096, 128 * 4096, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_HWC, NULL);
 	ghLogBuf_HWC_ERR = ged_log_buf_alloc(2048, 128 * 2048,
 			GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_HWC_ERR, NULL);
+	ghLogBuf_gpuinfo = ged_log_buf_alloc(32, 128 * 32,
+			GED_LOG_BUF_TYPE_RINGBUFFER, "gpuinfo", NULL);
+	if (!ghLogBuf_gpuinfo)
+		pr_warn("GED: gpuinfo ring unavailable\n");
 	ghLogBuf_FENCE = ged_log_buf_alloc(256, 128 * 256, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_FENCE, NULL);
 
 #ifdef GED_DVFS_DEBUG_BUF

@@ -368,8 +368,17 @@ int sync_fence_cancel_async(struct sync_fence *fence,
 }
 EXPORT_SYMBOL(sync_fence_cancel_async);
 
+#ifdef NIKEL_GFX_DIAG
+#include <linux/ratelimit.h>
+#include <linux/ktime.h>
+static DEFINE_RATELIMIT_STATE(nikel_fence_limit, HZ, 8);
+#endif
+
 int sync_fence_wait(struct sync_fence *fence, long timeout)
 {
+#ifdef NIKEL_GFX_DIAG
+	u64 start_ns, elapsed_ns;
+#endif
 	long ret;
 	int i;
 
@@ -381,9 +390,19 @@ int sync_fence_wait(struct sync_fence *fence, long timeout)
 	trace_sync_wait(fence, 1);
 	for (i = 0; i < fence->num_fences; ++i)
 		trace_sync_pt(fence->cbs[i].sync_pt);
+#ifdef NIKEL_GFX_DIAG
+	start_ns = ktime_get_ns();
+#endif
 	ret = wait_event_interruptible_timeout(fence->wq,
 					       atomic_read(&fence->status) <= 0,
 					       timeout);
+#ifdef NIKEL_GFX_DIAG
+	elapsed_ns = ktime_get_ns() - start_ns;
+	if (elapsed_ns >= 2 * NSEC_PER_MSEC && __ratelimit(&nikel_fence_limit))
+		pr_info("nk87 fence tid=%d us=%llu status=%d\n",
+			current->pid, (unsigned long long)(elapsed_ns / NSEC_PER_USEC),
+			atomic_read(&fence->status));
+#endif
 	trace_sync_wait(fence, 0);
 
 	if (ret < 0) {

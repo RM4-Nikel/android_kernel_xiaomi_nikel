@@ -58,3 +58,7 @@ ged-y += \
 	src/ged_thread.o \
 	src/ged_dvfs.o
 
+
+ifeq ($(NIKEL_GFX_DIAG),1)
+ccflags-y += -DNIKEL_GFX_DIAG
+endif

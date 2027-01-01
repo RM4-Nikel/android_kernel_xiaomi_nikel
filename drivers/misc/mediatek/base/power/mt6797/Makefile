@@ -77,3 +77,7 @@ obj-y += mt_hotplug_strategy_cpu.o
 obj-y += mt_hotplug_strategy_api.o
 obj-y += mt_hotplug_strategy_algo.o
 obj-y += mt_hotplug_strategy_ops_mt6797.o
+
+ifeq ($(NIKEL_GFX_DIAG),1)
+CFLAGS_mt_gpufreq.o += -DNIKEL_GFX_DIAG
+endif

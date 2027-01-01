@@ -1956,6 +1956,10 @@ void mt_restore_gpufreqs_table(struct mt_gpufreq_table_info *freqs)
  **************************************************/
 unsigned int mt_gpufreq_target(unsigned int idx)
 {
+#ifdef NIKEL_GFX_DIAG
+	static unsigned long next = INITIAL_JIFFIES;
+	static unsigned int changes;
+#endif
 	/* unsigned long flags; */
 	unsigned int target_freq, target_volt, target_idx, target_OPPidx;
 
@@ -2127,6 +2131,16 @@ unsigned int mt_gpufreq_target(unsigned int idx)
 
 	g_cur_gpu_idx = target_idx;
 	g_cur_gpu_OPPidx = target_OPPidx;
+#ifdef NIKEL_GFX_DIAG
+	/* Only completed transitions, serialized by mt_gpufreq_lock. */
+	changes++;
+	if (time_after_eq(jiffies, next)) {
+		next = jiffies + HZ / 4;
+		pr_info("nk87 dvfs changes=%u request=%u opp=%u khz=%u\n",
+			changes, idx, target_OPPidx, target_freq);
+		changes = 0;
+	}
+#endif
 
 #ifdef MT_GPUFREQ_AEE_RR_REC
 	aee_rr_rec_gpu_dvfs_status(aee_rr_curr_gpu_dvfs_status() & ~(1 << GPU_DVFS_IS_DOING_DVFS));

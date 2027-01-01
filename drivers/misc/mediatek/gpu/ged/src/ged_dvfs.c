@@ -918,6 +918,22 @@ static bool ged_init_freq_limits(void)
 }
 #endif
 
+#ifdef NIKEL_GFX_DIAG
+/* Called with gsDVFSLock held. Observe the existing sample, never poll Mali. */
+static void nikel_gpu_sample(unsigned int load, long phase)
+{
+	static unsigned long next = INITIAL_JIFFIES;
+	unsigned int opp;
+
+	if (time_before(jiffies, next))
+		return;
+	next = jiffies + HZ / 4;
+	opp = mt_gpufreq_get_cur_freq_index();
+	pr_info("nk87 gpu load=%u opp=%u khz=%u phase=%ld\n",
+		load, opp, mt_gpufreq_get_freq_by_idx(opp), phase);
+}
+#endif
+
 void ged_dvfs_run(unsigned long t, long phase, unsigned long ul3DFenceDoneTime)
 {
 	bool bError;	
@@ -962,6 +978,10 @@ void ged_dvfs_run(unsigned long t, long phase, unsigned long ul3DFenceDoneTime)
 	else
 	{
 		bError=ged_dvfs_cal_gpu_utilization(&gpu_loading, &gpu_block, &gpu_idle);
+#ifdef NIKEL_GFX_DIAG
+		if (bError)
+			nikel_gpu_sample(gpu_loading, phase);
+#endif
 		spin_lock_irqsave(&g_sSpinLock,ui32IRQFlags);
 		g_ulPreCalResetTS_us = g_ulCalResetTS_us;
 		g_ulCalResetTS_us = t;

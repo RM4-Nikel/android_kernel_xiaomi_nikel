@@ -12,6 +12,7 @@
  */
 
 #include <linux/slab.h>
+#include <linux/ratelimit.h>
 #include <linux/sched.h>
 
 #ifdef GED_DVFS_ENABLE
@@ -519,6 +520,28 @@ GED_ERROR ged_dvfs_um_commit( unsigned long gpu_tar_freq, bool bFallback)
 }
 
 
+#ifdef GED_DVFS_ENABLE
+/* BTN_TOUCH down only. Never wake Mali or commit from the input thread. */
+static unsigned long nikel_touch_until = INITIAL_JIFFIES;
+
+static void nikel_touch_hint(unsigned int unused)
+{
+	WRITE_ONCE(nikel_touch_until, jiffies + msecs_to_jiffies(80));
+#ifdef NIKEL_GFX_DIAG
+	pr_info_ratelimited("nikel: GPU touch hint\n");
+#endif
+}
+
+static int nikel_touch_opp(int next, int last, unsigned int load,
+			   unsigned long now, unsigned long until)
+{
+	/* Lower indices are faster. Preserve higher demand and idle downscaling. */
+	if (last > 0 && next == last && load >= 10 && time_before(now, until))
+		return last - 1;
+	return next;
+}
+#endif
+
 static bool ged_dvfs_policy(
 		unsigned int ui32GPULoading, unsigned int* pui32NewFreqID, 
 		unsigned long t, long phase, unsigned long ul3DFenceDoneTime, bool bRefreshed)
@@ -648,6 +671,10 @@ static bool ged_dvfs_policy(
 	{
 		i32NewFreqID = 0;
 	}
+
+	if (phase == GED_DVFS_TIMER_BACKUP && !g_gpu_timer_based_emu && !bRefreshed)
+		i32NewFreqID = nikel_touch_opp(i32NewFreqID, i32MaxLevel,
+			ui32GPULoading, jiffies, READ_ONCE(nikel_touch_until));
 
 	*pui32NewFreqID = (unsigned int)i32NewFreqID;
 
@@ -1239,7 +1266,7 @@ GED_ERROR ged_dvfs_system_init()
 #endif
 
 	// GPU HAL fp mount	
-	//mt_gpufreq_input_boost_notify_registerCB(ged_dvfs_freq_input_boostCB); // MTKFreqInputBoostCB
+	mt_gpufreq_input_boost_notify_registerCB(nikel_touch_hint);
 	mt_gpufreq_power_limit_notify_registerCB(ged_dvfs_freq_thermal_limitCB); // MTKFreqPowerLimitCB
 	mtk_boost_gpu_freq_fp = ged_dvfs_boost_gpu_freq;
 	mtk_set_bottom_gpu_freq_fp = ged_dvfs_set_bottom_gpu_freq;
@@ -1272,6 +1299,9 @@ GED_ERROR ged_dvfs_system_init()
 
 void ged_dvfs_system_exit()
 {
+#ifdef GED_DVFS_ENABLE
+	mt_gpufreq_input_boost_notify_registerCB(NULL);
+#endif
 	mutex_destroy(&gsDVFSLock);
 	mutex_destroy(&gsVSyncOffsetLock);
 

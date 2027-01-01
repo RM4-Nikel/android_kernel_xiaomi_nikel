@@ -62,12 +62,8 @@ static ktime_t ktime;
  */
 static int _hps_timer_callback(unsigned long data)
 {
-	int ret;
-	/*hps_warn("_hps_timer_callback\n"); */
 	if (hps_ctxt.tsk_struct_ptr) {
-		ret = wake_up_process(hps_ctxt.tsk_struct_ptr);
-		if (!ret)
-			pr_err("hps task wake up fail %d\n", ret);
+		wake_up_process(hps_ctxt.tsk_struct_ptr);
 	} else {
 		pr_err("hps ptr is NULL\n");
 	}
@@ -340,18 +336,15 @@ void hps_task_stop(void)
 
 void hps_task_wakeup_nolock(void)
 {
-	int ret;
 	if (hps_ctxt.tsk_struct_ptr) {
 		atomic_set(&hps_ctxt.is_ondemand, 1);
 		if (hps_ctxt.periodical_by == HPS_PERIODICAL_BY_WAIT_QUEUE)
 			wake_up(&hps_ctxt.wait_queue);
 		else if ((hps_ctxt.periodical_by == HPS_PERIODICAL_BY_TIMER)
 			 || (hps_ctxt.periodical_by == HPS_PERIODICAL_BY_HR_TIMER)) {
-			ret = wake_up_process(hps_ctxt.tsk_struct_ptr);
-			if (!ret) {
-				pr_err("[%s]hps task wake up fail %d\n", __func__, ret);
+			/* A zero return means the worker was already runnable. */
+			if (!wake_up_process(hps_ctxt.tsk_struct_ptr))
 				atomic_set(&hps_ctxt.is_ondemand, 0);
-			}
 		}
 	}
 }

@@ -273,6 +273,56 @@ unsigned int hps_get_cluster_cpus(unsigned int cluster_id)
 	return cpumask_weight(&cpus);
 }
 
+/*
+ * Give short bursts two HPS periods on the A53s before starting a cold
+ * A72 cluster. Use elapsed time since PPM can wake HPS between ticks.
+ * Called after clamping targets, with the HPS and parameter locks held.
+ */
+#define HPS_ACTION_HEAVY_TASK 0xE1
+#define HPS_BIG_DELAY_MS (2 * HPS_TIMER_INTERVAL_MS)
+
+static s64 big_request_ms = -1;
+
+static void hps_defer_big_start(hps_sys_t *sys, unsigned int tlp, s64 now)
+{
+	struct hps_cluster_info *c = sys->cluster_info;
+	struct hps_cluster_info *big = &c[HPS_BIG_CLUSTER_ID];
+	unsigned int capacity = 0, demand = 0, move, n;
+	int i;
+
+	if (!big->target_core_num || big->online_core_num || big->base_value ||
+	    sys->root_cluster_id == HPS_BIG_CLUSTER_ID ||
+	    sys->action_id != HPS_ACTION_HEAVY_TASK)
+		goto reset;
+
+	for (i = 0; i < HPS_BIG_CLUSTER_ID; i++) {
+		capacity += c[i].limit_value;
+		demand += c[i].target_core_num;
+	}
+
+	/* TLP counts runnable tasks in hundredths. Never drop a target CPU. */
+	if (tlp > capacity * 100 || demand + big->target_core_num > capacity)
+		goto reset;
+
+	if (big_request_ms < 0)
+		big_request_ms = now;
+	if (now - big_request_ms >= HPS_BIG_DELAY_MS)
+		return;
+
+	/* Prefer the faster A53 cluster and respect the current PPM limits. */
+	move = big->target_core_num;
+	for (i = HPS_BIG_CLUSTER_ID - 1; i >= 0 && move; i--) {
+		n = min(move, c[i].limit_value - c[i].target_core_num);
+		c[i].target_core_num += n;
+		move -= n;
+	}
+	big->target_core_num = move;
+	return;
+
+reset:
+	big_request_ms = -1;
+}
+
 void hps_check_base_limit(struct hps_sys_struct *hps_sys)
 {
 	int i;
@@ -286,6 +336,8 @@ void hps_check_base_limit(struct hps_sys_struct *hps_sys)
 			hps_sys->cluster_info[i].target_core_num =
 			    hps_sys->cluster_info[i].limit_value;
 	}
+	hps_defer_big_start(hps_sys, hps_ctxt.cur_tlp,
+			    ktime_to_ms(ktime_get_boottime()));
 	mutex_unlock(&hps_ctxt.para_lock);
 }
 
@@ -402,8 +454,10 @@ void hps_algo_main(void)
 	hps_ctxt.action = ACTION_NONE;
 	atomic_set(&hps_ctxt.is_ondemand, 0);
 
-	if (!hps_ctxt.enabled)
+	if (!hps_ctxt.enabled) {
+		big_request_ms = -1;
 		goto HPS_END;
+	}
 
 	/*
 	 * algo - begin
@@ -477,7 +531,7 @@ void hps_algo_main(void)
 	}
 	if ((get_efuse_status() != 0) && (hps_ctxt.heavy_task_enabled) && (hps_ctxt.heavy_task_enabled_EXT)) {
 		if (hps_algo_heavytsk_det())
-			hps_sys.action_id = 0xE1;
+			hps_sys.action_id = HPS_ACTION_HEAVY_TASK;
 	}
 
 	/*

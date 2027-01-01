@@ -646,11 +646,13 @@ static struct task_struct *mt_gpufreq_up_task;
 static int mt_gpufreq_input_boost_task(void *data)
 {
 	while (1) {
+		gpufreq_input_boost_notify notify = READ_ONCE(g_pGpufreq_input_boost_notify);
+
 		gpufreq_dbg("@%s: begin\n", __func__);
 
-		if (NULL != g_pGpufreq_input_boost_notify) {
+		if (notify) {
 			gpufreq_dbg("@%s: g_pGpufreq_input_boost_notify\n", __func__);
-			g_pGpufreq_input_boost_notify(g_gpufreq_max_id);
+			notify(g_gpufreq_max_id);
 		}
 
 		gpufreq_dbg("@%s: end\n", __func__);
@@ -2667,7 +2669,7 @@ EXPORT_SYMBOL(mt_gpufreq_get_cur_volt);
 void mt_gpufreq_input_boost_notify_registerCB(gpufreq_input_boost_notify pCB)
 {
 #ifdef MT_GPUFREQ_INPUT_BOOST
-	g_pGpufreq_input_boost_notify = pCB;
+	WRITE_ONCE(g_pGpufreq_input_boost_notify, pCB);
 #endif
 }
 EXPORT_SYMBOL(mt_gpufreq_input_boost_notify_registerCB);

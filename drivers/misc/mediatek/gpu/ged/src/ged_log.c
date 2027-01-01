@@ -792,6 +792,9 @@ GED_ERROR ged_log_buf_print2(GED_LOG_BUF_HANDLE hLogBuf, int i32LogAttrs, const 
 	{
 		psGEDLogBuf = ged_log_buf_from_handle(hLogBuf);
 
+		if (!psGEDLogBuf)
+			return GED_ERROR_FAIL;
+
 		/* clear reserved attrs */
 		i32LogAttrs &= ~0xff;
 

@@ -115,6 +115,16 @@ static long ged_dispatch(unsigned int ioctl_cmd,
 	if (cmd == 100 || cmd == 101 || cmd == 102 || cmd == 105)
 		return ge_dispatch(psBridgePackageKM, cmd);
 
+	/* SHIFT uses fixed-width log packets on both ABIs. */
+	if (cmd == GED_BRIDGE_COMMAND_LOG_BUF_GET &&
+	    (psBridgePackageKM->i32InBufferSize != sizeof(GED_BRIDGE_IN_LOGBUFGET) ||
+	     psBridgePackageKM->i32OutBufferSize != sizeof(GED_BRIDGE_OUT_LOGBUFGET)))
+		return -EINVAL;
+	if (cmd == GED_BRIDGE_COMMAND_LOG_BUF_WRITE &&
+	    (psBridgePackageKM->i32InBufferSize != sizeof(GED_BRIDGE_IN_LOGBUFWRITE) ||
+	     psBridgePackageKM->i32OutBufferSize != sizeof(GED_BRIDGE_OUT_LOGBUFWRITE)))
+		return -EINVAL;
+
 	if ((psBridgePackageKM->i32InBufferSize >=0) && (psBridgePackageKM->i32OutBufferSize >=0) &&
 			(psBridgePackageKM->i32InBufferSize + psBridgePackageKM->i32OutBufferSize < GED_IOCTL_PARAM_BUF_SIZE))
 	{

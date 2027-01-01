@@ -29,6 +29,7 @@ int ged_bridge_log_buf_get(
 		GED_BRIDGE_IN_LOGBUFGET *psLogBufGetIN,
 		GED_BRIDGE_OUT_LOGBUFGET *psLogBufGetOUT)
 {
+	psLogBufGetIN->acName[GED_LOG_BUF_NAME_LENGTH - 1] = '\0';
 	psLogBufGetOUT->hLogBuf = ged_log_buf_get(psLogBufGetIN->acName);
 	psLogBufGetOUT->eError = psLogBufGetOUT->hLogBuf ? GED_OK : GED_ERROR_FAIL;
 	return 0;
@@ -38,8 +39,9 @@ int ged_bridge_log_buf_write(
 		GED_BRIDGE_IN_LOGBUFWRITE *psLogBufWriteIN,
 		GED_BRIDGE_OUT_LOGBUFWRITE *psLogBufWriteOUT)
 {
-	psLogBufWriteOUT->eError = 
-		ged_log_buf_print2(psLogBufWriteIN->hLogBuf, psLogBufWriteIN->attrs, psLogBufWriteIN->acLogBuf);
+	psLogBufWriteIN->acLogBuf[GED_BRIDGE_IN_LOGBUF_SIZE - 1] = '\0';
+	psLogBufWriteOUT->eError = ged_log_buf_print2(psLogBufWriteIN->hLogBuf,
+		psLogBufWriteIN->attrs, "%s", psLogBufWriteIN->acLogBuf);
 
 #if 0
 	if (ged_log_buf_write(

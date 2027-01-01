@@ -50,6 +50,9 @@ GED_LOG_BUF_HANDLE ghLogBuf_GED = 0;
 
 #define GED_LOG_BUF_COMMON_HWC "HWC"
 static GED_LOG_BUF_HANDLE ghLogBuf_HWC = 0;
+/* SHIFT HWC2 opens a separate error ring at startup. */
+#define GED_LOG_BUF_COMMON_HWC_ERR "HWC_err"
+static GED_LOG_BUF_HANDLE ghLogBuf_HWC_ERR;
 #define GED_LOG_BUF_COMMON_FENCE "FENCE"
 static GED_LOG_BUF_HANDLE ghLogBuf_FENCE = 0;
 
@@ -298,6 +301,8 @@ static void ged_exit(void)
 #endif
 	ged_log_buf_free(ghLogBuf_FENCE);
 	ghLogBuf_FENCE = 0;
+	ged_log_buf_free(ghLogBuf_HWC_ERR);
+	ghLogBuf_HWC_ERR = 0;
 	ged_log_buf_free(ghLogBuf_HWC);
 	ghLogBuf_HWC = 0;
 
@@ -391,6 +396,8 @@ static int ged_init(void)
 	ghLogBuf_GED = ged_log_buf_alloc(32, 64 * 32, GED_LOG_BUF_TYPE_RINGBUFFER, "GED internal", NULL);
 #endif
 	ghLogBuf_HWC = ged_log_buf_alloc(4096, 128 * 4096, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_HWC, NULL);
+	ghLogBuf_HWC_ERR = ged_log_buf_alloc(2048, 128 * 2048,
+			GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_HWC_ERR, NULL);
 	ghLogBuf_FENCE = ged_log_buf_alloc(256, 128 * 256, GED_LOG_BUF_TYPE_RINGBUFFER, GED_LOG_BUF_COMMON_FENCE, NULL);
 
 #ifdef GED_DVFS_DEBUG_BUF
